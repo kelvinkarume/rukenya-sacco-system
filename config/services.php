@@ -12,6 +12,7 @@ return [
     | location for this type of information, allowing packages to have
     | a conventional file to locate the various service credentials.
     |
+    |
     */
 
     'postmark' => [
@@ -35,4 +36,12 @@ return [
         ],
     ],
 
+    'mpesa' => [
+        'env' => env('MPESA_ENV', 'sandbox'),
+        'shortcode' => env('MPESA_SHORTCODE'),
+        'passkey' => env('MPESA_LIPA_NA_MPESA_ONLINE_PASSKEY'),
+        'key' => env('MPESA_CONSUMER_KEY'),
+        'secret' => env('MPESA_CONSUMER_SECRET'),
+        'callback' => env('MPESA_CALLBACK_URL'),
+    ],
 ];

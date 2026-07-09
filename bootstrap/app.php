@@ -17,6 +17,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\RoleMiddleware::class,
         ]);
 
+        // EXEMPT SAFARICOM DARAJA WEBHOOK FROM CSRF VERIFICATION
+        $middleware->validateCsrfTokens(except: [
+            'webhook/mpesa-callback',
+        ]);
+
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

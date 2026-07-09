@@ -11,7 +11,10 @@ class Saving extends Model
         'amount',
         'transaction_type',
         'status',
+        'checkout_request_id', 
+        'transaction_type',
         'description'
+
     ];
 
     public function user()

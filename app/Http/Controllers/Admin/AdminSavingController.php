@@ -5,14 +5,21 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Saving;
 use App\Models\User;
+use App\Services\MpesaService; // Injecting your M-Pesa wrapper service
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class AdminSavingController extends AdminController
 {
-    public function __construct()
+    protected $mpesaService;
+
+    // Inject the MpesaService via constructor dependency injection
+    public function __construct(MpesaService $mpesaService)
     {
+        $this->mpesaService = $mpesaService;
         $this->shareNotifications();
     }
+
     // ALL MEMBERS SUMMARY (ONE ROW PER MEMBER)
     public function index()
     {
@@ -55,36 +62,65 @@ class AdminSavingController extends AdminController
         return view('admin.savings.withdrawals', compact('withdrawals'));
     }
 
-    // APPROVE WITHDRAWAL REQUEST
+    // APPROVE WITHDRAWAL REQUEST & TRIGGER DISBURSEMENT
     public function approveWithdrawal($id)
     {
-        $withdrawal = Saving::findOrFail($id);
+        // Fetch the withdrawal record along with user details
+        $withdrawal = Saving::with('user')->findOrFail($id);
 
         // Only approve pending withdrawals
         if ($withdrawal->status !== 'pending') {
             return back()->withErrors('This withdrawal request cannot be approved.');
         }
 
-        // Update withdrawal status
-        $withdrawal->update([
-            'status' => 'approved',
-            'description' => ($withdrawal->description ?? '') . ' | Approved on ' . now()->format('d M Y'),
-        ]);
+        // Extract the user's phone line safely
+        $userPhone = $withdrawal->user->phone_number ?? $withdrawal->user->phone;
 
-        return back()->with('success', 'Withdrawal request approved! Member: ' . $withdrawal->user->name);
+        if (!$userPhone) {
+            return back()->withErrors('Could not detect a valid registered M-Pesa phone number for this member.');
+        }
+
+        try {
+            // Convert the saved negative withdrawal amount to absolute positive for Daraja execution
+            $disbursementAmount = abs($withdrawal->amount);
+
+            // Call the B2C handler in your service class
+            $response = $this->mpesaService->b2cDisburse($userPhone, $disbursementAmount, "Sacco Wd-" . $withdrawal->id);
+
+            // Check if Safaricom accepted the API payment payload handoff
+            if (isset($response['ResponseCode']) && $response['ResponseCode'] == '0') {
+                
+                // Track transaction by setting status to approved and logging the conversation tracking IDs
+                $withdrawal->update([
+                    'status' => 'approved',
+                    'checkout_request_id' => $response['ConversationID'] ?? ($response['OriginatorConversationID'] ?? null),
+                    'description' => ($withdrawal->description ?? '') . ' | B2C Queued on ' . now()->format('d M Y') . '. Awaiting confirmation.',
+                ]);
+
+                return back()->with('success', 'Withdrawal request approved! B2C Disbursement has been initiated for ' . $withdrawal->user->name);
+            }
+
+            // Fallback error from Safaricom API response rules
+            Log::error('M-Pesa B2C Gateway Rejection: ', $response);
+            return back()->withErrors('M-Pesa B2C Initiation Failed: ' . ($response['ResponseDescription'] ?? 'Unknown Gateway Error'));
+
+        } catch (\Exception $e) {
+            Log::error('M-Pesa B2C Disbursement Controller Crash: ' . $e->getMessage());
+            return back()->withErrors('An internal crash occurred trying to connect to Safaricom channels. Please try again.');
+        }
     }
 
     // REJECT WITHDRAWAL REQUEST
     public function rejectWithdrawal($id)
     {
-        $withdrawal = Saving::findOrFail($id);
+        $withdrawal = Saving::with('user')->findOrFail($id);
 
         // Only reject pending withdrawals
         if ($withdrawal->status !== 'pending') {
             return back()->withErrors('This withdrawal request cannot be rejected.');
         }
 
-        // Update withdrawal status
+        // Update withdrawal status (Leaves the money safely back in calculation pool since status becomes 'rejected')
         $withdrawal->update([
             'status' => 'rejected',
             'description' => ($withdrawal->description ?? '') . ' | Rejected on ' . now()->format('d M Y'),
