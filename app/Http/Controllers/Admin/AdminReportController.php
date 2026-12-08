@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Loan;
+use App\Models\LoanInstallment;
 use App\Models\LoanPayment;
 use App\Models\Saving;
-use App\Models\User;
 use Illuminate\Http\Request;
 use PDF;
 
@@ -29,10 +29,9 @@ class AdminReportController extends AdminController
 
         // Chart data: loans per month (approved/active/completed)
         $chartData = Loan::whereIn('status', ['approved', 'active', 'completed'])
-            ->selectRaw('MONTH(created_at) as month, COUNT(*) as count')
             ->whereYear('created_at', now()->year)
-            ->groupBy('month')
-            ->pluck('count', 'month')
+            ->get(['created_at'])
+            ->countBy(fn ($loan) => $loan->created_at->month)
             ->toArray();
 
         $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -54,7 +53,9 @@ class AdminReportController extends AdminController
     public function repayments(Request $request)
     {
         $month = $request->get('month', 'all');
-        $query = LoanPayment::with('loan')->whereHas('loan', function ($q) {
+        $query = LoanPayment::with('loan')
+            ->where('status', 'completed')
+            ->whereHas('loan', function ($q) {
             $q->whereIn('status', ['approved', 'active', 'completed']); // Include completed loans
         });
 
@@ -66,13 +67,14 @@ class AdminReportController extends AdminController
 
         // Chart data: repayments per month (only for approved/active/completed loans)
         $chartData = LoanPayment::with('loan')
+            ->where('status', 'completed')
             ->whereHas('loan', function ($q) {
                 $q->whereIn('status', ['approved', 'active', 'completed']);
             })
-            ->selectRaw('MONTH(loan_payments.created_at) as month, SUM(loan_payments.amount) as total')
             ->whereYear('loan_payments.created_at', now()->year)
-            ->groupBy('month')
-            ->pluck('total', 'month')
+            ->get(['amount', 'created_at'])
+            ->groupBy(fn ($payment) => $payment->created_at->month)
+            ->map(fn ($payments) => $payments->sum('amount'))
             ->toArray();
 
         $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -94,7 +96,7 @@ class AdminReportController extends AdminController
     public function savings(Request $request)
     {
         $month = $request->get('month', 'all');
-        $query = Saving::query();
+        $query = Saving::whereIn('status', ['completed', 'approved']);
 
         if ($month != 'all') {
             $query->whereMonth('created_at', $month)->whereYear('created_at', now()->year);
@@ -103,10 +105,11 @@ class AdminReportController extends AdminController
         $savings = $query->get();
 
         // Chart data: savings per month
-        $chartData = Saving::selectRaw('MONTH(created_at) as month, SUM(amount) as total')
+        $chartData = Saving::whereIn('status', ['completed', 'approved'])
             ->whereYear('created_at', now()->year)
-            ->groupBy('month')
-            ->pluck('total', 'month')
+            ->get(['amount', 'created_at'])
+            ->groupBy(fn ($saving) => $saving->created_at->month)
+            ->map(fn ($savings) => $savings->sum('amount'))
             ->toArray();
 
         $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -128,34 +131,41 @@ class AdminReportController extends AdminController
     public function overdue(Request $request)
     {
         $month = $request->get('month', 'all');
+        $query = LoanInstallment::with('loan.user')
+            ->whereDate('due_date', '<', today())
+            ->whereColumn('paid_amount', '<', 'amount')
+            ->whereHas('loan', fn ($loanQuery) => $loanQuery->where('status', 'active'));
 
-        $users = User::with(['loans' => function ($query) use ($month) {
-            $query->whereIn('status', ['approved', 'active']) // Only approved/active loans
-                ->where('balance', '>', 0);
+        if ($month != 'all') {
+            $query->whereMonth('due_date', $month)->whereYear('due_date', now()->year);
+        }
 
-            if ($month != 'all') {
-                $query->whereMonth('created_at', $month)->whereYear('created_at', now()->year);
-            }
-        }])->get();
+        $overdueInstallments = $query->get();
+        $overdueMembers = $overdueInstallments
+            ->groupBy(fn ($installment) => $installment->loan->user_id)
+            ->map(function ($installments) {
+                $loan = $installments->first()->loan;
 
-        $overdueMembers = $users->map(function ($user) {
-            $loans = $user->loans;
-            return [
-                'user_id' => $user->id,
-                'name' => $user->name,
-                'loans_count' => $loans->count(),
-                'total_balance' => $loans->sum('balance'),
-            ];
-        })->filter(fn ($member) => $member['total_balance'] > 0)
+                return [
+                    'user_id' => $loan->user_id,
+                    'name' => $loan->user->name,
+                    'loans_count' => $installments->pluck('loan_id')->unique()->count(),
+                    'total_balance' => $installments->sum(fn ($installment) =>
+                        (float) $installment->amount - (float) $installment->paid_amount
+                    ),
+                ];
+            })
             ->values();
 
-        // Chart data: overdue loans per month (only approved/active)
-        $chartData = Loan::whereIn('status', ['approved', 'active'])
-            ->where('balance', '>', 0)
-            ->selectRaw('MONTH(created_at) as month, COUNT(*) as count')
-            ->whereYear('created_at', now()->year)
-            ->groupBy('month')
-            ->pluck('count', 'month')
+        $chartData = LoanInstallment::whereDate('due_date', '<', today())
+            ->whereColumn('paid_amount', '<', 'amount')
+            ->whereHas('loan', fn ($loanQuery) => $loanQuery->where('status', 'active'))
+            ->whereYear('due_date', now()->year)
+            ->get(['due_date', 'amount', 'paid_amount'])
+            ->groupBy(fn ($installment) => $installment->due_date->month)
+            ->map(fn ($installments) => $installments->sum(fn ($installment) =>
+                (float) $installment->amount - (float) $installment->paid_amount
+            ))
             ->toArray();
 
         $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -230,7 +240,7 @@ class AdminReportController extends AdminController
     {
         $month = $request->get('month', 'all');
         $query = \App\Models\Saving::where('transaction_type', 'withdrawal')
-            ->where('status', 'approved'); // Only approved withdrawals
+            ->where('status', 'completed');
 
         if ($month != 'all') {
             $query->whereMonth('created_at', $month)->whereYear('created_at', now()->year);
@@ -240,11 +250,10 @@ class AdminReportController extends AdminController
 
         // Chart data: withdrawals per month (only approved)
         $chartData = \App\Models\Saving::where('transaction_type', 'withdrawal')
-            ->where('status', 'approved')
-            ->selectRaw('MONTH(created_at) as month, COUNT(*) as count')
+            ->where('status', 'completed')
             ->whereYear('created_at', now()->year)
-            ->groupBy('month')
-            ->pluck('count', 'month')
+            ->get(['created_at'])
+            ->countBy(fn ($withdrawal) => $withdrawal->created_at->month)
             ->toArray();
 
         $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -270,7 +279,7 @@ class AdminReportController extends AdminController
         foreach ($data as $row) {
             $csvRow = [];
             foreach ($headers as $header) {
-                $csvRow[] = $row->{$header} ?? '';
+                $csvRow[] = is_array($row) ? ($row[$header] ?? '') : ($row->{$header} ?? '');
             }
             fputcsv($handle, $csvRow);
         }

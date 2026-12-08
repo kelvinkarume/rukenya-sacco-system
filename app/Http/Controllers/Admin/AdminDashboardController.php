@@ -22,23 +22,19 @@ class AdminDashboardController extends AdminController
         // =====================
         $totalMembers = User::where('role', 'member')->count();
 
-        $totalSavings = Saving::sum('amount');
+        $totalSavings = Saving::whereIn('status', ['completed', 'approved'])->sum('amount');
 
-        $totalLoans = Loan::whereIn('status', ['approved', 'active', 'completed'])
+        $totalLoans = Loan::whereIn('status', ['active', 'completed'])
     ->sum('amount');
-        $outstandingLoans = Loan::whereIn('status', ['active', 'approved'])
+        $outstandingLoans = Loan::where('status', 'active')
             ->sum('balance');
 
-        $totalRepayments = LoanPayment::sum('amount');
+        $totalRepayments = LoanPayment::where('status', 'completed')->sum('amount');
 
         $profit = Loan::where('status', 'completed')
-    ->get()
-    ->sum(function ($loan) {
-
-        $rate = $loan->interest_rate ?? 12;
-
-        return ($loan->amount * $rate) / 100;
-    });
+            ->with('payments')
+            ->get()
+            ->sum(fn ($loan) => max($loan->payments->sum('amount') - $loan->amount, 0));
 
         // =====================
         // QUICK STATS (FIXED TYPES)
@@ -84,6 +80,7 @@ class AdminDashboardController extends AdminController
 
             $monthlyRepayments[] = LoanPayment::whereYear('created_at', $date->year)
                 ->whereMonth('created_at', $date->month)
+                ->where('status', 'completed')
                 ->sum('amount');
         }
 

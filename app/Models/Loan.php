@@ -10,10 +10,16 @@ class Loan extends Model
         'user_id',
         'amount',
         'balance',
-         'loan_type',
+        'type',
+        'loan_type',
         'term_months',
         'monthly_installment',
-        'status'
+        'status',
+        'due_date',
+        'disbursed_at',
+        'disbursement_status',
+        'disbursement_request_id',
+        'disbursement_receipt_number',
     ];
 
     public function user()
@@ -24,6 +30,12 @@ class Loan extends Model
       // ✅ ADD THIS RELATIONSHIP
     public function payments()
     {
-        return $this->hasMany(LoanPayment::class);
+        return $this->hasMany(LoanPayment::class)->where('status', 'completed');
     }
+
+    public function installments()
+    {
+        return $this->hasMany(LoanInstallment::class)->orderBy('installment_number');
+    }
+
 }

@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // EXEMPT SAFARICOM DARAJA WEBHOOK FROM CSRF VERIFICATION
         $middleware->validateCsrfTokens(except: [
             'webhook/mpesa-callback',
+            'webhook/mpesa-b2c-callback',
+            'webhook/mpesa-b2c-timeout',
         ]);
 
     })

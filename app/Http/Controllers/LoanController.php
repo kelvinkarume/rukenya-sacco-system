@@ -5,21 +5,30 @@ namespace App\Http\Controllers;
 use App\Models\Loan;
 use Illuminate\Http\Request;
 use App\Models\LoanPayment;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use App\Services\MpesaService;
+use InvalidArgumentException;
+use Throwable;
 
 class LoanController extends Controller
 {
+    public function __construct(private MpesaService $mpesaService)
+    {
+    }
+
     /**
      * MAIN LOANS PAGE
      */
     public function index()
     {
         $loans = Loan::where('user_id', auth()->id())
-            ->with('payments')
+            ->with(['payments', 'installments'])
             ->latest()
             ->get();
 
         $total = Loan::where('user_id', auth()->id())
-            ->whereIn('status', ['approved', 'active', 'completed'])
+            ->where('status', 'active')
             ->sum('balance');
 
         return view('loans', compact('loans', 'total'));
@@ -63,8 +72,8 @@ class LoanController extends Controller
      * STATS (UNCHANGED BUT SAFE)
      */
     $allLoans = Loan::where('user_id', auth()->id())
-        ->with('payments')
-        ->get();
+    ->with('payments')
+    ->get();
 
     $stats = [
         'approved' => $allLoans->where('status', 'approved')->count(),
@@ -85,20 +94,30 @@ class LoanController extends Controller
      */
     public function store(Request $request)
 {
-    $request->validate([
+    $validated = $request->validate([
         'loan_type' => 'required|in:personal,business,emergency',
-        'amount' => 'required|numeric|min:1',
-        'term_months' => 'required|integer|min:1',
+        'amount' => 'required|integer|min:1|max:8928571428',
+        'term_months' => 'required|integer|min:1|max:120',
     ]);
 
-    $user = auth()->user();
+    $principal = (int) $validated['amount'];
+    $interest = intdiv($principal * 12 + 50, 100);
+    $totalPayable = $principal + $interest;
+    if ($totalPayable < $validated['term_months']) {
+        return back()->withErrors([
+            'term_months' => 'This loan amount and term would produce an installment below KES 1. Increase the amount or shorten the term.',
+        ]);
+    }
+
+    $eligibleAmount = DB::transaction(function () use ($validated) {
+    $user = auth()->user()->newQuery()->lockForUpdate()->findOrFail(auth()->id());
 
     /*
     |--------------------------------------------------------------------------
     | TOTAL SAVINGS
     |--------------------------------------------------------------------------
     */
-    $totalSavings = $user->savings()->sum('amount');
+    $totalSavings = $user->savings()->whereIn('status', ['completed', 'approved'])->sum('amount');
 
     /*
     |--------------------------------------------------------------------------
@@ -112,16 +131,20 @@ class LoanController extends Controller
     | CURRENT ACTIVE/PENDING/APPROVED LOANS
     |--------------------------------------------------------------------------
     */
-    $currentLoans = Loan::where('user_id', $user->id)
-        ->whereIn('status', ['pending', 'approved', 'active'])
+    $pendingLoans = Loan::where('user_id', $user->id)
+        ->where('status', 'pending')
         ->sum('amount');
+    $outstandingLoans = Loan::where('user_id', $user->id)
+        ->whereIn('status', ['approved', 'active'])
+        ->sum('balance');
+    $currentLoans = (float) $pendingLoans + (float) $outstandingLoans;
 
     /*
     |--------------------------------------------------------------------------
     | NEW REQUESTED LOAN
     |--------------------------------------------------------------------------
     */
-    $requestedAmount = $request->amount;
+    $requestedAmount = (int) $validated['amount'];
 
     /*
     |--------------------------------------------------------------------------
@@ -147,11 +170,7 @@ class LoanController extends Controller
         // prevent negative
         $eligibleAmount = max($eligibleAmount, 0);
 
-        return back()->with(
-            'error',
-            'You are not eligible for that amount. Your maximum eligible loan is KES ' .
-            number_format($eligibleAmount)
-        );
+        return max($eligibleAmount, 0);
     }
 
     /*
@@ -160,12 +179,10 @@ class LoanController extends Controller
     |--------------------------------------------------------------------------
     */
     $amount = $requestedAmount;
-
-    $interest = $amount * 0.12;
-
+    $interest = intdiv($amount * 12 + 50, 100);
     $totalPayable = $amount + $interest;
 
-    $monthly = $totalPayable / $request->term_months;
+    $monthly = round($totalPayable / $validated['term_months'], 2);
 
     /*
     |--------------------------------------------------------------------------
@@ -174,13 +191,25 @@ class LoanController extends Controller
     */
     Loan::create([
         'user_id' => $user->id,
-        'loan_type' => $request->loan_type,
+        'type' => $validated['loan_type'],
+        'loan_type' => $validated['loan_type'],
         'amount' => $amount,
         'balance' => $totalPayable,
-        'term_months' => $request->term_months,
+        'term_months' => $validated['term_months'],
         'monthly_installment' => $monthly,
         'status' => 'pending',
     ]);
+
+    return null;
+    });
+
+    if ($eligibleAmount !== null) {
+        return back()->with(
+            'error',
+            'You are not eligible for that amount. Your maximum eligible loan is KES ' .
+            number_format($eligibleAmount)
+        );
+    }
 
     return back()->with(
         'success',
@@ -192,43 +221,92 @@ class LoanController extends Controller
      */
     public function pay(Request $request, $id)
     {
-        $request->validate([
-            'amount' => 'required|numeric|min:1',
+        $validated = $request->validate([
+            'amount' => 'required|integer|min:1|max:9999999999',
         ]);
+        $attempt = DB::transaction(function () use ($id, $validated) {
+            $loan = Loan::where('id', $id)
+                ->where('user_id', auth()->id())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $loan = Loan::where('id', $id)
-            ->where('user_id', auth()->id())
-            ->firstOrFail();
+            if ($loan->status !== 'active') {
+                return ['error' => 'inactive'];
+            }
 
-        if (!in_array($loan->status, ['active', 'approved'])) {
+            $balanceCents = (int) round((float) $loan->balance * 100);
+            $pendingCents = (int) round((float) LoanPayment::where('loan_id', $loan->id)
+                ->whereIn('status', ['pending', 'processing'])
+                ->sum('amount') * 100);
+            $amountCents = (int) $validated['amount'] * 100;
+            if ($amountCents > $balanceCents - $pendingCents) {
+                return ['error' => 'overpayment'];
+            }
+
+            $payment = LoanPayment::create([
+                'loan_id' => $loan->id,
+                'user_id' => auth()->id(),
+                'amount' => $validated['amount'],
+                'balance_after' => $loan->balance,
+                'method' => 'mpesa',
+                'status' => 'pending',
+            ]);
+
+            return ['payment' => $payment, 'phone' => auth()->user()->phone_number];
+        });
+
+        if (isset($attempt['error']) && $attempt['error'] === 'inactive') {
             return back()->with('error', 'Loan must be active to pay.');
         }
-
-        $newBalance = $loan->balance - $request->amount;
-
-        if ($newBalance < 0) {
-            return back()->with('error', 'Overpayment not allowed.');
+        if (isset($attempt['error']) && $attempt['error'] === 'overpayment') {
+            return back()->with('error', 'The amount exceeds the available loan balance after pending payments.');
+        }
+        if (!$attempt['phone']) {
+            $attempt['payment']->update(['status' => 'failed']);
+            return back()->with('error', 'Add a valid M-Pesa phone number to your profile before making a repayment.');
         }
 
-        $loan->balance = $newBalance;
+        try {
+            $response = $this->mpesaService->stkPush(
+                (int) $validated['amount'],
+                $attempt['phone'],
+                'Loan-' . $attempt['payment']->loan_id,
+                'Loan repayment'
+            );
 
-        // AUTO STATUS UPDATE (FINTECH LOGIC)
-        if ($newBalance <= 0) {
-            $loan->status = 'completed';
-            $loan->balance = 0;
-        } else {
-            $loan->status = 'active';
+            $responseCode = (string) ($response['ResponseCode'] ?? '');
+            if ($responseCode !== '0') {
+                $attempt['payment']->update([
+                    'status' => $responseCode === '' ? 'processing' : 'failed',
+                ]);
+                if ($responseCode === '') {
+                    return back()->with('error', 'M-Pesa returned an unclear response. Contact the SACCO office before retrying.');
+                }
+
+                return back()->with('error', 'M-Pesa did not accept the repayment request.');
+            }
+
+            $checkoutRequestId = $response['CheckoutRequestID'] ?? null;
+            if (!$checkoutRequestId) {
+                $attempt['payment']->update(['status' => 'processing']);
+                return back()->with('error', 'M-Pesa accepted the request without a tracking ID. Contact the SACCO office before retrying.');
+            }
+
+            $attempt['payment']->update(['checkout_request_id' => $checkoutRequestId]);
+        } catch (InvalidArgumentException $exception) {
+            $attempt['payment']->update(['status' => 'failed']);
+            return back()->with('error', 'M-Pesa is not configured for repayments. Contact the SACCO office.');
+        } catch (Throwable $exception) {
+            Log::error('Loan repayment STK request status is uncertain.', [
+                'loan_id' => $attempt['payment']->loan_id,
+                'payment_id' => $attempt['payment']->id,
+                'error' => $exception->getMessage(),
+            ]);
+            $attempt['payment']->update(['status' => 'processing']);
+
+            return back()->with('error', 'The repayment status is uncertain. Contact the SACCO office before retrying.');
         }
 
-        $loan->save();
-
-        LoanPayment::create([
-            'loan_id' => $loan->id,
-            'user_id' => auth()->id(),
-            'amount' => $request->amount,
-            'balance_after' => $newBalance,
-        ]);
-
-        return back()->with('success', 'Payment successful.');
+        return back()->with('success', 'M-Pesa payment prompt sent. Your loan balance will update after payment confirmation.');
     }
 }

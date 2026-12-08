@@ -8,11 +8,11 @@
     <div class="mb-6">
 
         <h2 class="text-xl font-bold">
-            Active Loans
+            Approved and Active Loans
         </h2>
 
         <p class="text-sm text-gray-500 mt-1">
-            Members with currently active loans.
+            Approved loans awaiting payout and loans currently being repaid.
         </p>
 
     </div>
@@ -53,7 +53,7 @@
             <tbody>
 
                 @php
-                    $activeLoans = $loans->where('status', 'approved')->groupBy('user_id');
+                    $activeLoans = $loans->whereIn('status', ['approved', 'active'])->groupBy('user_id');
                 @endphp
 
                 @forelse($activeLoans as $userId => $memberLoans)

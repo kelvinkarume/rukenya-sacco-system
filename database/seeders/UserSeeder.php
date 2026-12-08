@@ -10,6 +10,11 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
+        // Never provision accounts with predictable credentials in production.
+        if (app()->environment('production')) {
+            return;
+        }
+
         // ADMIN
         User::create([
             'name' => 'Admin User',
@@ -23,7 +28,7 @@ class UserSeeder extends Seeder
             'name' => 'Manager User',
             'email' => 'manager@rukenya.co.ke',
             'password' => Hash::make('password'),
-            'role' => 'manager',
+            'role' => 'officer',
         ]);
 
         // MEMBER 1

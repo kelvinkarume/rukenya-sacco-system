@@ -11,6 +11,11 @@ class LoanPayment extends Model
         'user_id',
         'amount',
         'balance_after',
+        'method',
+        'status',
+        'checkout_request_id',
+        'mpesa_receipt_number',
+        'confirmed_at',
     ];
 
     // ✅ FIX: relationship to Loan

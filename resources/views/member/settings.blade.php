@@ -15,7 +15,7 @@
             <div class="flex items-center gap-4 mb-4">
 
                 <img src="{{ auth()->user()->profile_image 
-                    ? asset('uploads/'.auth()->user()->profile_image) 
+                    ? asset('storage/uploads/'.auth()->user()->profile_image)
                     : 'https://ui-avatars.com/api/?name='.auth()->user()->name }}"
                     class="w-16 h-16 rounded-full border">
 
@@ -27,7 +27,7 @@
                    class="w-full border p-3 rounded mb-3">
 
             <input type="text" name="phone"
-                   value="{{ auth()->user()->phone }}"
+                   value="{{ auth()->user()->phone_number }}"
                    class="w-full border p-3 rounded mb-3">
 
             <button class="bg-emerald-600 text-white px-5 py-2 rounded">

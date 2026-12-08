@@ -42,6 +42,12 @@ return [
         'passkey' => env('MPESA_LIPA_NA_MPESA_ONLINE_PASSKEY'),
         'key' => env('MPESA_CONSUMER_KEY'),
         'secret' => env('MPESA_CONSUMER_SECRET'),
-        'callback' => env('MPESA_CALLBACK_URL'),
+        'callback_token' => env('MPESA_CALLBACK_TOKEN'),
+        'callback' => env('MPESA_CALLBACK_URL', env('APP_URL') . '/webhook/mpesa-callback'),
+        'b2c_shortcode' => env('MPESA_B2C_SHORTCODE'),
+        'b2c_initiator' => env('MPESA_B2C_INITIATOR'),
+        'b2c_security_credential' => env('MPESA_B2C_SECURITY_CREDENTIAL'),
+        'b2c_result_callback' => env('MPESA_B2C_RESULT_CALLBACK_URL', env('APP_URL') . '/webhook/mpesa-b2c-callback'),
+        'b2c_timeout_callback' => env('MPESA_B2C_TIMEOUT_CALLBACK_URL', env('APP_URL') . '/webhook/mpesa-b2c-timeout'),
     ],
 ];

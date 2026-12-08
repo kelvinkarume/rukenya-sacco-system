@@ -7,10 +7,13 @@ use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\Notification;
 use App\Models\User;
+use App\Services\MpesaService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class AdminLoanController extends AdminController
 {
-    public function __construct()
+    public function __construct(private MpesaService $mpesaService)
     {
         $this->shareNotifications();
     }
@@ -29,7 +32,7 @@ class AdminLoanController extends AdminController
     public function active()
 {
     $loans = Loan::with('user')
-        ->where('status', 'approved')
+        ->whereIn('status', ['approved', 'active'])
         ->where('balance', '>', 0)
         ->latest()
         ->get();
@@ -42,12 +45,15 @@ class AdminLoanController extends AdminController
     // 3. APPROVE LOAN (STEP 1: APPROVED, NOT ACTIVE YET)
     public function approve($id)
     {
-        $loan = Loan::findOrFail($id);
-
-        $loan->status = 'approved'; // IMPORTANT CHANGE
-        $loan->approved_at = now(); // optional tracking
-
-        $loan->save();
+        $loan = DB::transaction(function () use ($id) {
+            $record = Loan::lockForUpdate()->findOrFail($id);
+            if ($record->status !== 'pending') return null;
+            $record->status = 'approved';
+            $record->approved_at = now();
+            $record->save();
+            return $record;
+        });
+        if (!$loan) return back()->with('error', 'Only pending loan applications can be approved.');
           Notification::create([
     'user_id' => $loan->user_id,
     'title' => 'Loan Approved',
@@ -64,7 +70,8 @@ class AdminLoanController extends AdminController
 
     // ONLY ACTIVE / APPROVED LOANS
     $loans = Loan::where('user_id', $id)
-                ->where('status', 'approved')
+                ->whereIn('status', ['approved', 'active'])
+                ->with('installments')
                 ->latest()
                 ->get();
 
@@ -74,32 +81,80 @@ class AdminLoanController extends AdminController
     // 4. DISBURSE LOAN (NEW STEP - REAL SACCO FLOW)
     public function disburse($id)
     {
-        $loan = Loan::findOrFail($id);
+        $loan = DB::transaction(function () use ($id) {
+            $record = Loan::with('user')->lockForUpdate()->findOrFail($id);
+            if ($record->status !== 'approved' || !in_array($record->disbursement_status, ['not_started', 'failed'], true)) {
+                return null;
+            }
+            if (!$record->user->phone_number) {
+                return 'missing_phone';
+            }
+            $record->update(['disbursement_status' => 'processing']);
+            return $record;
+        });
 
-        if ($loan->status !== 'approved') {
+        if ($loan === 'missing_phone') {
+            return back()->with('error', 'The member needs a registered M-Pesa phone number before disbursement.');
+        }
+        if (!$loan) {
             return back()->with('error', 'Loan must be approved first.');
         }
 
-        $loan->status = 'active';
-        $loan->disbursed_at = now(); // optional tracking
-        $loan->save();
+        try {
+            $response = $this->mpesaService->b2cDisburse(
+                $loan->user->phone_number,
+                $loan->amount,
+                'Sacco Loan-' . $loan->id
+            );
 
-         Notification::create([
+            $responseCode = (string) ($response['ResponseCode'] ?? '');
+            if ($responseCode !== '0') {
+                if ($responseCode !== '') {
+                    $loan->update(['disbursement_status' => 'failed']);
+                }
+                Log::warning('Loan M-Pesa disbursement was rejected.', ['loan_id' => $loan->id, 'response' => $response]);
+                if ($responseCode === '') {
+                    return back()->with('error', 'M-Pesa returned an unclear response. The loan is held for reconciliation before retrying.');
+                }
+                return back()->with('error', 'M-Pesa did not accept the loan disbursement request.');
+            }
+
+            $requestId = $response['ConversationID'] ?? $response['OriginatorConversationID'] ?? null;
+            if (!$requestId) {
+                Log::error('Loan payout was accepted without a tracking ID.', ['loan_id' => $loan->id]);
+                return back()->with('error', 'M-Pesa accepted the request without a tracking ID. The loan is held for reconciliation.');
+            }
+
+            $loan->update([
+                'disbursement_status' => 'queued',
+                'disbursement_request_id' => $requestId,
+            ]);
+        } catch (\Throwable $exception) {
+            Log::error('Loan M-Pesa disbursement status is uncertain.', ['loan_id' => $loan->id, 'error' => $exception->getMessage()]);
+            return back()->with('error', 'The transfer status is uncertain and requires reconciliation before retrying.');
+        }
+
+        Notification::create([
         'user_id' => $loan->user_id,
-        'title' => 'Loan Disbursed',
-        'message' => 'Your loan of KES ' . $loan->amount . ' has been disbursed successfully.',
-        'type' => 'loan_disbursed'
+        'title' => 'Loan Disbursement Processing',
+        'message' => 'Your loan payout has been sent to M-Pesa and is awaiting confirmation.',
+        'type' => 'loan_disbursement_processing'
     ]);
 
-        return back()->with('success', 'Loan disbursed and activated successfully.');
+        return back()->with('success', 'Loan payout initiated. It will become active after M-Pesa confirms the transfer.');
     }
 
     // 5. REJECT LOAN
     public function reject($id)
     {
-        $loan = Loan::findOrFail($id);
-        $loan->status = 'rejected';
-        $loan->save();
+        $loan = DB::transaction(function () use ($id) {
+            $record = Loan::lockForUpdate()->findOrFail($id);
+            if ($record->status !== 'pending') return null;
+            $record->status = 'rejected';
+            $record->save();
+            return $record;
+        });
+        if (!$loan) return back()->with('error', 'Only pending loan applications can be rejected.');
 
         Notification::create([
     'user_id' => $loan->user_id,
@@ -137,6 +192,7 @@ public function repaymentDetails($userId)
 {
     $payments = \App\Models\LoanPayment::with('loan')
         ->where('user_id', $userId)
+        ->where('status', 'completed')
         ->latest()
         ->get();
 

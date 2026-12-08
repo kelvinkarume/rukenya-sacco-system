@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Overdue Report</title>
+    <title>Overdue Loan Report</title>
     <style>
         body { font-family: Arial, sans-serif; }
         table { width: 100%; border-collapse: collapse; }
@@ -10,13 +10,13 @@
     </style>
 </head>
 <body>
-    <h1>Overdue Report - {{ ucfirst($month == 'all' ? 'All Months' : date('F', mktime(0, 0, 0, $month, 1))) }}</h1>
+    <h1>Overdue Loan Report - {{ ucfirst($month == 'all' ? 'All Months' : date('F', mktime(0, 0, 0, $month, 1))) }}</h1>
     <table>
         <thead>
             <tr>
                 <th>Member Name</th>
                 <th>Loans Count</th>
-                <th>Total Overdue</th>
+                <th>Overdue Amount</th>
             </tr>
         </thead>
         <tbody>

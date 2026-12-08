@@ -7,6 +7,9 @@ use App\Services\MpesaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use Throwable;
 
 class SavingController extends Controller
 {
@@ -42,50 +45,92 @@ class SavingController extends Controller
     // STORE DEPOSIT & TRIGGER MPESA STK PUSH
     public function store(Request $request)
     {
-        $request->validate([
-            'amount' => 'required|numeric|min:1',
+        $validated = $request->validate([
+            'amount' => 'required|integer|min:1|max:9999999999',
             'phone_number' => ['required', 'regex:/^(2547|2541)\d{8}$/'],
         ], [
             'phone_number.regex' => 'The phone number must start with 254 followed by 9 digits (e.g., 254712345678).',
         ]);
 
+        $saving = Saving::create([
+            'user_id' => Auth::id(),
+            'amount' => $validated['amount'],
+            'transaction_type' => 'deposit',
+            'status' => 'processing',
+            'phone_number' => $validated['phone_number'],
+            'description' => 'M-Pesa STK Push initiation started.',
+        ]);
+
         try {
-            // FIXED: Swapped out the undefined property $this->mpService for the valid injected instance variable
             $response = $this->mpesaService->stkPush(
-                $request->amount, 
-                $request->phone_number
+                $validated['amount'],
+                $validated['phone_number']
             );
 
-            if (isset($response['ResponseCode']) && $response['ResponseCode'] == '0') {
-                
-                Saving::create([
-                    'user_id' => Auth::id(),
-                    'amount' => $request->amount,
-                    'transaction_type' => 'deposit',
-                    'status' => 'pending', 
-                    'phone_number' => $request->phone_number,
-                    'checkout_request_id' => $response['CheckoutRequestID'],
-                    'description' => 'M-Pesa STK Push initiated.',
-                ]);
+            $responseCode = (string) ($response['ResponseCode'] ?? '');
+            if ($responseCode !== '0') {
+                if ($responseCode !== '') {
+                    $saving->update([
+                        'status' => 'failed',
+                        'description' => $response['ResponseDescription'] ?? 'M-Pesa rejected the deposit request.',
+                    ]);
+                }
 
-                return redirect()->route('member.savings')
-                    ->with('success', 'STK Push prompt sent! Please enter your M-Pesa PIN on your phone.');
+                return back()->withErrors([
+                    'amount' => $responseCode === ''
+                        ? 'M-Pesa returned an unclear response. Contact the SACCO office before retrying.'
+                        : 'M-Pesa did not accept the deposit request.',
+                ]);
             }
 
-            return back()->withErrors(['amount' => 'M-Pesa initiation rejected: ' . ($response['ResponseDescription'] ?? 'Unknown Error')]);
+            $checkoutRequestId = $response['CheckoutRequestID'] ?? null;
+            if (!$checkoutRequestId) {
+                Log::error('M-Pesa accepted a deposit without a checkout tracking ID.', ['saving_id' => $saving->id]);
+                return back()->withErrors([
+                    'amount' => 'M-Pesa accepted the request without a tracking ID. Contact the SACCO office before retrying.',
+                ]);
+            }
 
-        } catch (\Exception $e) {
-            Log::error('Mpesa STK Push Error: ' . $e->getMessage());
-            return back()->withErrors(['amount' => 'An error occurred while connecting to M-Pesa. Please try again later.']);
+            $saving->update([
+                'status' => 'pending',
+                'checkout_request_id' => $checkoutRequestId,
+                'description' => 'M-Pesa STK Push initiated.',
+            ]);
+
+            return redirect()->route('member.savings')
+                ->with('success', 'STK Push prompt sent! Please enter your M-Pesa PIN on your phone.');
+        } catch (InvalidArgumentException $exception) {
+            $saving->update([
+                'status' => 'failed',
+                'description' => 'M-Pesa deposit request could not be configured.',
+            ]);
+            Log::error('M-Pesa STK request configuration failed.', [
+                'saving_id' => $saving->id,
+                'error' => $exception->getMessage(),
+            ]);
+            return back()->withErrors(['amount' => 'M-Pesa is not configured for deposits. Contact the SACCO office.']);
+        } catch (Throwable $exception) {
+            Log::error('M-Pesa STK Push status is uncertain.', [
+                'saving_id' => $saving->id,
+                'error' => $exception->getMessage(),
+            ]);
+            return back()->withErrors([
+                'amount' => 'The deposit status is uncertain. Contact the SACCO office before retrying.',
+            ]);
         }
     }
 
     // SHOW WITHDRAW FORM
     public function withdrawForm()
     {
-        $totalSavings = Saving::where('user_id', auth()->id())
+        $settledSavings = Saving::where('user_id', auth()->id())
             ->whereIn('status', ['completed', 'approved'])
             ->sum('amount');
+        $pendingWithdrawals = abs((float) Saving::where('user_id', auth()->id())
+            ->where('transaction_type', 'withdrawal')
+            ->whereIn('status', ['pending', 'processing'])
+            ->sum('amount'));
+        $totalSavings = max(0, round((float) $settledSavings - $pendingWithdrawals, 2));
 
         return view('savings.withdraw', compact('totalSavings'));
     }
@@ -93,25 +138,37 @@ class SavingController extends Controller
     // PROCESS WITHDRAWAL REQUEST (MEMBER ACTION)
     public function processWithdraw(Request $request)
     {
-        $request->validate([
-            'amount' => 'required|numeric|min:100',
+        $validated = $request->validate([
+            'amount' => 'required|integer|min:100|max:9999999999',
         ]);
+        $available = DB::transaction(function () use ($validated) {
+            // Locking the member row serializes simultaneous withdrawal requests.
+            $user = Auth::user()->newQuery()->lockForUpdate()->findOrFail(Auth::id());
+            $settledBalance = Saving::where('user_id', $user->id)
+                ->whereIn('status', ['completed', 'approved'])
+                ->sum('amount');
+            $reserved = abs((float) Saving::where('user_id', $user->id)
+                ->where('transaction_type', 'withdrawal')
+            ->whereIn('status', ['pending', 'processing'])
+                ->sum('amount'));
+            $available = round((float) $settledBalance - $reserved, 2);
 
-        $totalSavings = Saving::where('user_id', auth()->id())
-            ->whereIn('status', ['completed', 'approved'])
-            ->sum('amount');
+            if ((float) $validated['amount'] > $available) return $available;
 
-        if ($request->amount > $totalSavings) {
-            return back()->withErrors(['amount' => 'Insufficient savings balance. You have KES ' . number_format($totalSavings, 2)]);
+            Saving::create([
+                'user_id' => $user->id,
+                'amount' => -$validated['amount'],
+                'transaction_type' => 'withdrawal',
+                'status' => 'pending',
+                'description' => 'Withdrawal request submitted on ' . now()->format('d M Y'),
+            ]);
+
+            return null;
+        });
+
+        if ($available !== null) {
+            return back()->withErrors(['amount' => 'Insufficient available savings. You have KES ' . number_format($available, 2)]);
         }
-
-        Saving::create([
-            'user_id' => Auth::id(),
-            'amount' => -$request->amount,
-            'transaction_type' => 'withdrawal',
-            'status' => 'pending',
-            'description' => 'Withdrawal request submitted on ' . now()->format('d M Y'),
-        ]);
 
         return redirect()->route('member.savings')
             ->with('success', 'Withdrawal request of KES ' . number_format($request->amount, 2) . ' has been submitted for approval. You will be notified once it is processed.');

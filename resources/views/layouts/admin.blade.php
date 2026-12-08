@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Panel - Rukenya SACCO</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -417,26 +418,26 @@
     </aside>
 
     <!-- MAIN CONTENT -->
-    <div class="flex-1 flex flex-col lg:ml-72">
+    <div class="flex min-w-0 flex-1 flex-col lg:ml-72">
 
         <!-- TOP NAVBAR -->
-        <header class="h-20 bg-blue-700 border-b border-blue-800 flex items-center justify-between px-6 sticky top-0 z-30 shadow-lg">
+        <header class="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-blue-800 bg-blue-700 px-3 shadow-lg sm:min-h-20 sm:px-6">
             <!-- MENU BUTTON LEFT -->
-            <div class="flex items-center">
+            <div class="flex min-w-0 items-center">
                 <button
                     @click="menuOpen = true"
-                    class="lg:hidden text-2xl text-white mr-4 hover:text-blue-200 transition"
+                    class="mr-3 shrink-0 text-xl text-white transition hover:text-blue-200 sm:mr-4 sm:text-2xl lg:hidden"
                 >
                     <i class="fas fa-bars"></i>
                 </button>
 
-               <h2 class="text-xl font-bold text-white tracking-wide">
+               <h2 class="truncate text-base font-bold tracking-wide text-white sm:text-xl">
                     Rukenya SACCO
                 </h2>
             </div>
 
             <!-- NOTIFICATIONS RIGHT -->
-            <div class="flex items-center space-x-4" x-data="{
+            <div class="flex shrink-0 items-center space-x-2 sm:space-x-4" x-data="{
                 notificationOpen: false,
                 pendingLoans: @json($pendingLoans ?? []),
                 pendingWithdrawals: @json($pendingWithdrawals ?? [])
@@ -463,7 +464,7 @@
                         x-show="notificationOpen"
                         @click.away="notificationOpen = false"
                         x-transition
-                        class="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-xl border z-50 max-h-96 overflow-y-auto"
+                        class="absolute right-0 z-50 mt-2 max-h-96 w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-lg border bg-white shadow-xl sm:w-80"
                     >
 
                         <!-- HEADER -->
@@ -524,11 +525,11 @@
 
                 <!-- USER MENU -->
                 <div class="flex items-center space-x-2">
-                    <span class="text-white text-sm">{{ auth()->user()->name }}</span>
+                    <span class="hidden max-w-32 truncate text-sm text-white sm:inline">{{ auth()->user()->name }}</span>
                     <form method="POST" action="{{ route('logout') }}" class="inline">
                         @csrf
-                        <button type="submit" class="text-white hover:text-blue-200 transition text-sm">
-                            <i class="fas fa-sign-out-alt mr-1"></i>Logout
+                        <button type="submit" class="text-sm text-white transition hover:text-blue-200">
+                            <i class="fas fa-sign-out-alt sm:mr-1"></i><span class="hidden sm:inline">Logout</span>
                         </button>
                     </form>
                 </div>
@@ -538,7 +539,7 @@
         </header>
 
         <!-- CONTENT -->
-        <main class="p-6 w-full">
+        <main class="w-full min-w-0 p-3 sm:p-6">
             @yield('content')
         </main>
 

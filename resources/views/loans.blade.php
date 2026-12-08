@@ -99,6 +99,18 @@
                     <p class="text-sm text-sky-600">
                         Monthly Installment: KES {{ number_format($loan->monthly_installment, 2) }}
                     </p>
+                    @php
+                        $nextInstallment = $loan->installments->first(fn ($installment) => $installment->status !== 'paid');
+                    @endphp
+                    @if($nextInstallment)
+                        <p class="text-sm {{ $nextInstallment->due_date->lt(today()) ? 'text-red-600' : 'text-gray-600' }}">
+                            {{ $nextInstallment->due_date->lt(today()) ? 'Past due' : 'Next due' }}:
+                            KES {{ number_format((float) $nextInstallment->amount - (float) $nextInstallment->paid_amount, 2) }}
+                            by {{ $nextInstallment->due_date->format('d M Y') }}
+                        </p>
+                    @elseif($loan->status === 'active')
+                        <p class="text-sm text-amber-700">Repayment schedule requires SACCO reconciliation.</p>
+                    @endif
 
                     <p class="text-xs text-gray-500">
                         Applied: {{ $loan->created_at->format('d M Y') }}
@@ -108,7 +120,7 @@
                     <div class="mt-3">
 
                         {{-- ONLY ACTIVE LOANS CAN BE PAID --}}
-                        @if($loan->status === 'active' || $loan->status === 'approved')
+                        @if($loan->status === 'active')
 
                             @if($loan->balance > 0)
 
@@ -120,19 +132,28 @@
 
                                     <input type="number"
                                            name="amount"
+                                           min="1"
+                                           max="{{ (int) $loan->balance }}"
+                                           step="1"
                                            class="border p-2 rounded w-40"
-                                           placeholder="Amount"
+                                           placeholder="Amount (KES)"
                                            required>
 
                                     <button class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
-                                        Pay
+                                        Pay with M-Pesa
                                     </button>
 
                                 </form>
+                                <p class="mt-1 text-xs text-gray-500">A payment prompt will be sent to the M-Pesa number in your profile.</p>
 
                             @else
                                 <span class="text-green-600 font-bold"> Completed</span>
                             @endif
+
+                        @elseif($loan->status === 'approved')
+                            <span class="text-blue-600 font-semibold">
+                                Approved - awaiting disbursement
+                            </span>
 
                         @elseif($loan->status === 'pending')
 
@@ -166,7 +187,12 @@
                             Pending
                         </span>
 
-                    @elseif($loan->status === 'approved' || $loan->status === 'active')
+                    @elseif($loan->status === 'approved')
+                        <span class="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs">
+                            Awaiting disbursement
+                        </span>
+
+                    @elseif($loan->status === 'active')
                         <span class="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs">
                             Active
                         </span>

@@ -25,6 +25,7 @@ class User extends Authenticatable
     'phone_number',
     'year_of_birth',
     'home_place',
+    'role',
 ];
 
     /**
@@ -77,5 +78,10 @@ public function loanPayments()
 public function notifications()
 {
     return $this->hasMany(Notification::class);
+}
+
+public function activityLogs()
+{
+    return $this->hasMany(ActivityLog::class);
 }
 }

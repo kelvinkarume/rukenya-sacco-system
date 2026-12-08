@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Loan;
+use App\Models\LoanInstallment;
 use App\Models\LoanPayment;
 
 class AdminPaymentController extends AdminController
@@ -15,7 +16,10 @@ class AdminPaymentController extends AdminController
     // 1. ALL PAYMENTS
     public function index()
 {
-    $members = \App\Models\User::with(['loans.payments'])
+    $members = \App\Models\User::with(['loans' => function ($query) {
+            $query->whereIn('status', ['active', 'completed'])
+                ->with('payments');
+        }])
         ->get()
         ->map(function ($user) {
 
@@ -23,8 +27,7 @@ class AdminPaymentController extends AdminController
 
             $totalLoan = $loans->sum('amount');
             $totalPaid = $loans->flatMap->payments->sum('amount');
-
-            $balance = $totalLoan - $totalPaid;
+            $balance = $loans->sum('balance');
 
             // STATUS LOGIC
             if ($balance <= 0 && $totalLoan > 0) {
@@ -53,28 +56,30 @@ class AdminPaymentController extends AdminController
     return view('admin.payments.index', compact('members'));
 }
 
-    // 2. OVERDUE LOANS
+    // 2. OUTSTANDING LOANS
    public function overdue()
 {
-    $members = \App\Models\User::all()->map(function ($user) {
+    $overdueInstallments = LoanInstallment::with('loan.user')
+        ->whereDate('due_date', '<', today())
+        ->whereColumn('paid_amount', '<', 'amount')
+        ->whereHas('loan', fn ($query) => $query->where('status', 'active'))
+        ->get();
 
-        $loans = \App\Models\Loan::where('user_id', $user->id)
-            ->whereIn('status', ['approved', 'active']) // Only approved/active loans
-            ->where('balance', '>', 0)
-            ->get();
+    $members = $overdueInstallments
+        ->groupBy(fn ($installment) => $installment->loan->user_id)
+        ->map(function ($installments) {
+            $loan = $installments->first()->loan;
 
-        $totalBalance = $loans->sum('balance');
-
-        return [
-            'user_id' => $user->id,
-            'name' => $user->name,
-            'loans_count' => $loans->count(),
-            'total_balance' => $totalBalance,
-        ];
-    })
-    ->filter(fn($m) => $m['total_balance'] > 0)
-    ->values();
-
+            return [
+                'user_id' => $loan->user_id,
+                'name' => $loan->user->name,
+                'loans_count' => $installments->pluck('loan_id')->unique()->count(),
+                'total_balance' => $installments->sum(fn ($installment) =>
+                    (float) $installment->amount - (float) $installment->paid_amount
+                ),
+            ];
+        })
+        ->values();
     $totalOverdue = $members->sum('total_balance');
 
     return view('admin.payments.overdue', compact('members', 'totalOverdue'));

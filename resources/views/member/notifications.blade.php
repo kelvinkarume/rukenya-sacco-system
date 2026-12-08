@@ -28,10 +28,10 @@
     </div>
 
     @if(!$notification->is_read)
-        <a href="{{ route('member.notifications.read', $notification->id) }}"
-           class="text-sm text-blue-600 hover:underline">
-            Mark as read
-        </a>
+        <form method="POST" action="{{ route('member.notifications.read', $notification->id) }}">
+            @csrf
+            <button type="submit" class="text-sm text-blue-600 hover:underline">Mark as read</button>
+        </form>
     @else
         <span class="text-green-500 text-sm font-semibold">
             Read

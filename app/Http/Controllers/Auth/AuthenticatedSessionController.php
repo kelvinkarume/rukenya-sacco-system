@@ -43,6 +43,13 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
+        if (Auth::user()->status !== 'active') {
+            Auth::logout();
+            throw ValidationException::withMessages([
+                'login' => ['This account is inactive. Contact the SACCO office for assistance.'],
+            ]);
+        }
+
         $request->session()->regenerate();
 
         return redirect()->intended($this->redirectTo());

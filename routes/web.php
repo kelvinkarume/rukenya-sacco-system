@@ -18,7 +18,6 @@ use App\Http\Controllers\Admin\AdminSavingController;
 use App\Http\Controllers\Admin\AdminLoanController;
 use App\Http\Controllers\Admin\AdminPaymentController;
 use App\Http\Controllers\Admin\AdminReportController;
-use App\Http\Controllers\Admin\AdminNotificationController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ActivityLogController;
@@ -99,12 +98,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/savings/{id}', [AdminSavingController::class, 'show'])
             ->name('admin.savings.show');
 
-        Route::get('/savings/deposits', [AdminSavingController::class, 'deposits'])
-            ->name('admin.savings.deposits');
-
-        Route::get('/savings/filter', [AdminSavingController::class, 'filter'])
-            ->name('admin.savings.filter');
-
         Route::get('/withdrawals', [AdminSavingController::class, 'withdrawals'])
             ->name('admin.savings.withdrawals');
 
@@ -145,7 +138,7 @@ Route::middleware(['auth'])->group(function () {
         // REPAYMENT HISTORY
         Route::get('/loans/repayments', [AdminLoanController::class, 'repayments'])
             ->name('admin.loans.repayments');
-        Route::get('/admin/loans/repayments/{user}', [AdminLoanController::class, 'repaymentDetails'])
+        Route::get('/loans/repayments/{user}', [AdminLoanController::class, 'repaymentDetails'])
             ->name('admin.loans.repayments.details');
         Route::get('/loans/member/{id}', [AdminLoanController::class, 'memberLoans'])
             ->name('admin.loans.member');
@@ -155,19 +148,19 @@ Route::middleware(['auth'])->group(function () {
         | NOTIFICATIONS
         |--------------------------------------------------------------------------
         */
-        Route::get('/notifications', [AdminNotificationController::class, 'index'])
+        Route::get('/notifications', [\App\Http\Controllers\Admin\AdminNotificationController::class, 'index'])
             ->name('admin.notifications');
 
-        Route::patch('/notifications/loans/{id}/approve', [AdminNotificationController::class, 'approveLoan'])
+        Route::patch('/notifications/loans/{id}/approve', [AdminLoanController::class, 'approve'])
             ->name('admin.notifications.approve-loan');
 
-        Route::patch('/notifications/loans/{id}/reject', [AdminNotificationController::class, 'rejectLoan'])
+        Route::patch('/notifications/loans/{id}/reject', [AdminLoanController::class, 'reject'])
             ->name('admin.notifications.reject-loan');
 
-        Route::patch('/notifications/withdrawals/{id}/approve', [AdminNotificationController::class, 'approveWithdrawal'])
+        Route::patch('/notifications/withdrawals/{id}/approve', [AdminSavingController::class, 'approveWithdrawal'])
             ->name('admin.notifications.approve-withdrawal');
 
-        Route::patch('/notifications/withdrawals/{id}/reject', [AdminNotificationController::class, 'rejectWithdrawal'])
+        Route::patch('/notifications/withdrawals/{id}/reject', [AdminSavingController::class, 'rejectWithdrawal'])
             ->name('admin.notifications.reject-withdrawal');
 
         /*
@@ -279,13 +272,6 @@ Route::middleware(['auth'])->group(function () {
             ->name('member.reports');
     });
 
-    Route::middleware(['auth'])->group(function () {
-        Route::get('/member/notifications', [NotificationController::class, 'index'])
-            ->name('member.notifications');
-        Route::get('/member/notifications/read/{id}', [NotificationController::class, 'markAsRead'])
-            ->name('member.notifications.read');
-    });
-
     Route::prefix('member')->middleware(['auth'])->group(function () {
 
         // Notifications
@@ -299,8 +285,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/profile', [ProfileController::class, 'index'])
             ->name('member.profile');
 
-        Route::post('/profile/update', [ProfileController::class, 'update'])
+        Route::post('/profile/update', [ProfileController::class, 'updateMember'])
             ->name('member.profile.update');
+
+        Route::post('/password/change', [ProfileController::class, 'updatePassword'])
+            ->name('member.password.change');
 
         // Activity Logs
         Route::get('/activity-log', [ActivityLogController::class, 'index'])
@@ -366,6 +355,8 @@ Route::get('/about/members', function () {
 |--------------------------------------------------------------------------
 */
 Route::post('/webhook/mpesa-callback', [MpesaCallbackController::class, 'handleCallback']);
+Route::post('/webhook/mpesa-b2c-callback', [MpesaCallbackController::class, 'handleB2cCallback']);
+Route::post('/webhook/mpesa-b2c-timeout', [MpesaCallbackController::class, 'handleB2cTimeout']);
 
 /*
 |--------------------------------------------------------------------------

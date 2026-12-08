@@ -7,10 +7,10 @@
     <!-- TITLE -->
     <div>
         <h1 class="text-2xl font-bold text-gray-800">
-            Overdue Reports
+            Overdue Loan Reports
         </h1>
         <p class="text-gray-500 text-sm">
-            Detailed report of overdue loans.
+            Unpaid installment amounts past their due date.
         </p>
     </div>
 
@@ -50,7 +50,7 @@
                 <tr class="bg-gray-100">
                     <th class="px-4 py-2 w-1/3 text-left">Member Name</th>
                     <th class="px-4 py-2 w-1/4 text-left">Loans Count</th>
-                    <th class="px-4 py-2 w-1/4 text-left">Total Overdue</th>
+                    <th class="px-4 py-2 w-1/4 text-left">Overdue Amount</th>
                 </tr>
             </thead>
             <tbody>
@@ -80,7 +80,7 @@
         data: {
             labels: @json($labels),
             datasets: [{
-                label: 'Overdue Loans',
+                label: 'Overdue Amount (KES)',
                 data: @json($data),
                 backgroundColor: 'rgba(255, 99, 132, 0.2)',
                 borderColor: 'rgba(255, 99, 132, 1)',

@@ -9,9 +9,11 @@ class Saving extends Model
     protected $fillable = [
         'user_id',
         'amount',
+        'phone_number',
         'transaction_type',
         'status',
         'checkout_request_id', 
+        'mpesa_receipt_number',
         'transaction_type',
         'description'
 

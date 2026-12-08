@@ -5,6 +5,7 @@ namespace App\Services;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Exception;
+use InvalidArgumentException;
 
 class MpesaService
 {
@@ -16,33 +17,29 @@ class MpesaService
      * @return array
      * @throws Exception
      */
-    public function stkPush($amount, $phone)
+    public function stkPush($amount, $phone, $accountReference = 'RukenyaSACCO', $transactionDescription = 'Savings Deposit Push')
     {
-        // 1. Determine target endpoints based on environment
-        $isSandbox = config('services.mpesa.env') === 'sandbox';
-        $baseUrl = $isSandbox 
-            ? 'https://sandbox.safaricom.co.ke' 
-            : 'https://api.safaricom.co.ke';
-            
+        $baseUrl = $this->baseUrl();
         $endpoint = $baseUrl . '/mpesa/stkpush/v1/processrequest';
 
-        // 2. Fetch valid OAuth bearer token
+        $shortcode = config('services.mpesa.shortcode');
+        $passkey = config('services.mpesa.passkey');
+        if (!$shortcode || !$passkey) {
+            throw new InvalidArgumentException('M-Pesa STK shortcode and passkey must be configured.');
+        }
+
+        $phone = $this->normalizePhone($phone);
         $accessToken = $this->generateAccessToken($baseUrl);
 
         if (!$accessToken) {
             throw new Exception("Failed to generate M-Pesa access token. Check API Credentials.");
         }
 
-        // 3. Prepare parameters for security hash
         $timestamp = now()->format('YmdHis');
-        $shortcode = config('services.mpesa.shortcode');
-        $passkey = config('services.mpesa.passkey');
-        
-        // Password hash formula: Base64_Encode(Shortcode + Passkey + Timestamp)
         $password = base64_encode($shortcode . $passkey . $timestamp);
 
-        // 4. Dispatch the HTTP POST request to Daraja
         $response = Http::withToken($accessToken)
+            ->timeout(20)
             ->withHeaders([
                 'Content-Type' => 'application/json',
                 'Accept' => 'application/json',
@@ -51,40 +48,39 @@ class MpesaService
                 'BusinessShortCode' => $shortcode,
                 'Password' => $password,
                 'Timestamp' => $timestamp,
-                'TransactionType' => 'CustomerPayBillOnline', // Alternative: 'CustomerBuyGoodsOnline'
+                'TransactionType' => 'CustomerPayBillOnline',
                 'Amount' => round($amount),
                 'PartyA' => $phone,
                 'PartyB' => $shortcode,
                 'PhoneNumber' => $phone,
-                'CallBackURL' => config('services.mpesa.callback'),
-                'AccountReference' => 'RukenyaSACCO',
-                'TransactionDesc' => 'Savings Deposit Push',
+                'CallBackURL' => $this->callbackUrl(config('services.mpesa.callback')),
+                'AccountReference' => $accountReference,
+                'TransactionDesc' => $transactionDescription,
             ]);
 
-        // 5. Check structural exceptions before passing array back to controller
         if ($response->failed()) {
             Log::error('M-Pesa STK Gateway Network Error Gateway: ', [
                 'status' => $response->status(),
-                'body' => $response->body()
             ]);
             throw new Exception("M-Pesa Gateway communication failed with status code: " . $response->status());
         }
 
-        return $response->json();
+        return $response->json() ?? [];
     }
 
 
     public function b2cDisburse($phone, $amount, $remarks = "Withdrawal")
 {
-    // 1. Determine target endpoints based on environment config settings
-    $isSandbox = config('services.mpesa.env') === 'sandbox';
-    $baseUrl = $isSandbox 
-        ? 'https://sandbox.safaricom.co.ke' 
-        : 'https://api.safaricom.co.ke';
+    $baseUrl = $this->baseUrl();
         
     $url = $baseUrl . '/mpesa/b2c/v1/paymentrequest';
 
-    // 2. Fetch token via your existing accurate generation method
+    foreach (['b2c_shortcode', 'b2c_initiator', 'b2c_security_credential', 'b2c_result_callback', 'b2c_timeout_callback'] as $requiredConfig) {
+        if (!config('services.mpesa.' . $requiredConfig)) {
+            throw new InvalidArgumentException('M-Pesa B2C configuration is incomplete.');
+        }
+    }
+
     $token = $this->generateAccessToken($baseUrl);
 
     if (!$token) {
@@ -92,30 +88,40 @@ class MpesaService
         return ['ResponseCode' => '1', 'ResponseDescription' => 'Internal Authorization Token Failure'];
     }
 
-    // Format phone cleanly to 254...
-    $formattedPhone = preg_replace('/^(07|01)/', '254$1', str_replace('+', '', $phone));
+    // Normalize Kenyan mobile numbers to the 2547... / 2541... Daraja format.
+    $formattedPhone = $this->normalizePhone($phone);
 
     $payload = [
-        'InitiatorName' => env('MPESA_B2C_INITIATOR'), 
-        'SecurityCredential' => env('MPESA_B2C_SECURITY_CREDENTIAL'),
+        'InitiatorName' => config('services.mpesa.b2c_initiator'),
+        'SecurityCredential' => config('services.mpesa.b2c_security_credential'),
         'CommandID' => 'BusinessPayment', // Options: 'SalaryPayment', 'BusinessPayment'
         'Amount' => round($amount),
-        'PartyA' => env('MPESA_B2C_SHORTCODE'), 
+        'PartyA' => config('services.mpesa.b2c_shortcode'),
         'PartyB' => $formattedPhone,
         'Remarks' => $remarks,
-        'QueueTimeOutURL' => url('/api/webhook/mpesa-b2c-timeout'),
-        'ResultURL' => url('/api/webhook/mpesa-b2c-callback'),
+        'QueueTimeOutURL' => $this->callbackUrl(config('services.mpesa.b2c_timeout_callback')),
+        'ResultURL' => $this->callbackUrl(config('services.mpesa.b2c_result_callback')),
         'Occasion' => 'Savings Withdrawal'
     ];
 
     $response = Http::withToken($token)
+        ->timeout(20)
         ->withHeaders([
             'Content-Type' => 'application/json',
             'Accept' => 'application/json',
         ])
         ->post($url, $payload);
         
-    return $response->json();
+    if ($response->failed()) {
+        Log::error('M-Pesa B2C gateway request failed.', [
+            'status' => $response->status(),
+            'body' => $response->body(),
+        ]);
+
+        throw new Exception('M-Pesa B2C gateway communication failed.');
+    }
+
+    return $response->json() ?? [];
 }
     /**
      * Generate access token from Safaricom OAuth Gateway
@@ -129,8 +135,11 @@ class MpesaService
         
         $consumerKey = config('services.mpesa.key');
         $consumerSecret = config('services.mpesa.secret');
+        if (!$consumerKey || !$consumerSecret) {
+            throw new InvalidArgumentException('M-Pesa consumer credentials must be configured.');
+        }
 
-        $response = Http::withBasicAuth($consumerKey, $consumerSecret)
+        $response = Http::timeout(15)->withBasicAuth($consumerKey, $consumerSecret)
             ->withHeaders([
                 'Accept' => 'application/json',
             ])
@@ -146,5 +155,47 @@ class MpesaService
         ]);
 
         return null;
+    }
+
+    private function baseUrl(): string
+    {
+        return match (config('services.mpesa.env')) {
+            'sandbox' => 'https://sandbox.safaricom.co.ke',
+            'production' => 'https://api.safaricom.co.ke',
+            default => throw new InvalidArgumentException('MPESA_ENV must be sandbox or production.'),
+        };
+    }
+
+    private function normalizePhone(string $phone): string
+    {
+        $phone = preg_replace('/[\s()+-]/', '', $phone);
+        if (preg_match('/^0[17]\d{8}$/', $phone)) {
+            $phone = '254' . substr($phone, 1);
+        }
+
+        if (!preg_match('/^254[17]\d{8}$/', $phone)) {
+            throw new InvalidArgumentException('Invalid Kenyan M-Pesa phone number.');
+        }
+
+        return $phone;
+    }
+
+    private function callbackUrl(string $url): string
+    {
+        $token = config('services.mpesa.callback_token');
+        if (!$token) {
+            return $url;
+        }
+
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        if (isset($query['token'])) {
+            if (!hash_equals((string) $token, (string) $query['token'])) {
+                throw new InvalidArgumentException('M-Pesa callback URL contains a different callback token.');
+            }
+
+            return $url;
+        }
+
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'token=' . rawurlencode((string) $token);
     }
 }

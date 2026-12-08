@@ -25,7 +25,7 @@
 
             <img
                 src="{{ $user->profile_image 
-                    ? asset('uploads/' . $user->profile_image)
+                    ? asset('storage/uploads/' . $user->profile_image)
                     : 'https://ui-avatars.com/api/?name=' . urlencode($user->name) }}"
                 class="w-28 h-28 rounded-full border"
             >
@@ -66,7 +66,7 @@
 
                     <input type="text"
                            name="phone"
-                           value="{{ old('phone', $user->phone) }}"
+                           value="{{ old('phone', $user->phone_number) }}"
                            class="w-full border p-2 rounded focus:ring focus:border-emerald-500">
                 </div>
 
