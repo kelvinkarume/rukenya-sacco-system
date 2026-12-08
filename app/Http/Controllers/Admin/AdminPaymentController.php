@@ -48,18 +48,42 @@ class AdminPaymentController extends AdminController
         ->groupBy(fn ($installment) => $installment->loan->user_id)
         ->map(function ($installments) {
             $loan = $installments->first()->loan;
+            $installmentDetails = $installments
+                ->sortBy('due_date')
+                ->map(function ($installment) {
+                    $amountCents = (int) round((float) $installment->amount * 100);
+                    $paidCents = (int) round((float) $installment->paid_amount * 100);
+
+                    return [
+                        'loan_id' => $installment->loan_id,
+                        'number' => $installment->installment_number,
+                        'due_date' => $installment->due_date,
+                        'amount' => $amountCents / 100,
+                        'paid_amount' => $paidCents / 100,
+                        'balance' => max($amountCents - $paidCents, 0) / 100,
+                    ];
+                })
+                ->values();
+            $balanceCents = $installmentDetails->sum(
+                fn ($installment) => (int) round($installment['balance'] * 100)
+            );
 
             return [
                 'user_id' => $loan->user_id,
-                'name' => $loan->user->name,
+                'name' => $loan->user?->name ?? 'Unknown member',
                 'loans_count' => $installments->pluck('loan_id')->unique()->count(),
-                'total_balance' => $installments->sum(fn ($installment) =>
-                    (float) $installment->amount - (float) $installment->paid_amount
-                ),
+                'installments_count' => $installmentDetails->count(),
+                'oldest_due_date' => $installmentDetails->first()['due_date'],
+                'overdue_installments' => $installmentDetails,
+                'total_balance' => $balanceCents / 100,
             ];
         })
+        ->sortByDesc('total_balance')
         ->values();
-    $totalOverdue = $members->sum('total_balance');
+    $totalOverdueCents = $members->sum(
+        fn ($member) => (int) round($member['total_balance'] * 100)
+    );
+    $totalOverdue = $totalOverdueCents / 100;
 
     return view('admin.payments.overdue', compact('members', 'totalOverdue'));
 }

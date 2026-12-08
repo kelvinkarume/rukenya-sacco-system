@@ -336,6 +336,62 @@ class LoanRepaymentTest extends TestCase
             ->assertSee('75');
     }
 
+    public function test_admin_overdue_payments_show_filtered_installment_balances(): void
+    {
+        [, $loan] = $this->activeLoan();
+        LoanInstallment::create([
+            'loan_id' => $loan->id,
+            'installment_number' => 1,
+            'due_date' => today()->subDays(2),
+            'amount' => 100.01,
+            'paid_amount' => 25.01,
+            'status' => 'partial',
+        ]);
+        LoanInstallment::create([
+            'loan_id' => $loan->id,
+            'installment_number' => 4,
+            'due_date' => today()->subDay(),
+            'amount' => 10.02,
+            'paid_amount' => 0.02,
+            'status' => 'partial',
+        ]);
+        LoanInstallment::create([
+            'loan_id' => $loan->id,
+            'installment_number' => 2,
+            'due_date' => today()->subDays(5),
+            'amount' => 200,
+            'paid_amount' => 0,
+            'status' => 'upcoming',
+        ]);
+        LoanInstallment::create([
+            'loan_id' => $loan->id,
+            'installment_number' => 3,
+            'due_date' => today()->addDay(),
+            'amount' => 300,
+            'paid_amount' => 0,
+            'status' => 'upcoming',
+        ]);
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.payments.overdue', [
+                'date_from' => today()->subDays(3)->toDateString(),
+                'date_to' => today()->subDay()->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertSee('Overdue repayments')
+            ->assertSee('KES 85.00')
+            ->assertSee('View overdue installments (2)')
+            ->assertSee('KES 100.01')
+            ->assertSee('KES 25.01')
+            ->assertSee('KES 10.00')
+            ->assertDontSee('KES 200.00')
+            ->assertDontSee('KES 300.00');
+    }
+
     public function test_admin_member_loans_page_renders_mobile_cards_and_desktop_table(): void
     {
         $admin = User::factory()->create([
