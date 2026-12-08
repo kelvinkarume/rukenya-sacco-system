@@ -10,13 +10,20 @@
             Profit Reports
         </h1>
         <p class="text-gray-500 text-sm">
-            Detailed report of total profits.
+            Flat-interest revenue recognized when loans are fully repaid, capped at the contracted 12% interest.
         </p>
+    </div>
+
+    @include('admin.partials.date-filters')
+
+    <div class="flex flex-wrap gap-2">
+        <a href="{{ request()->fullUrlWithQuery(['export' => 'pdf']) }}" class="rounded bg-red-500 px-4 py-2 text-white">Export PDF</a>
+        <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="rounded bg-green-500 px-4 py-2 text-white">Export CSV</a>
     </div>
 
     <!-- SUMMARY -->
     <div class="bg-white p-4 rounded shadow">
-        <h3 class="text-lg font-bold">Total Profit: KES {{ number_format($totalProfit) }}</h3>
+        <h3 class="text-lg font-bold">Interest on Fully Repaid Loans: KES {{ number_format($totalProfit, 2) }}</h3>
     </div>
 
     <!-- CHART -->

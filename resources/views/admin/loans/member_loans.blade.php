@@ -2,11 +2,13 @@
 
 @section('content')
 
-<section class="overflow-hidden rounded-xl bg-white shadow">
+@include('admin.partials.date-filters')
+
+<section aria-labelledby="member-loans-title" class="overflow-hidden rounded-xl bg-white shadow">
     <div class="border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5">
-        <h2 class="break-words text-lg font-bold text-gray-800 sm:text-xl">
-            {{ $member->name }} Active Loans
-        </h2>
+        <h1 id="member-loans-title" class="break-words text-xl font-bold text-gray-900 sm:text-2xl">
+            Loans for {{ $member->name }}
+        </h1>
     </div>
 
     <div class="space-y-3 p-4 lg:hidden">
@@ -15,10 +17,10 @@
                 $nextInstallment = $loan->installments->first(fn ($installment) => $installment->status !== 'paid');
             @endphp
 
-            <article class="rounded-lg border border-gray-200 p-4">
+            <article aria-labelledby="loan-card-title-{{ $loan->id }}" class="rounded-lg border border-gray-200 p-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="font-semibold text-gray-800">Loan #{{ $loan->id }}</h3>
-                    <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                    <h2 id="loan-card-title-{{ $loan->id }}" class="font-semibold text-gray-900">Loan #{{ $loan->id }}</h2>
+                    <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800">
                         {{ ucfirst($loan->status) }}
                     </span>
                 </div>
@@ -43,7 +45,7 @@
                                 {{ $nextInstallment->due_date->format('d M Y') }}<br>
                                 KES {{ number_format((float) $nextInstallment->amount - (float) $nextInstallment->paid_amount, 2) }}
                             @elseif($loan->status === 'active')
-                                <span class="text-amber-700">Schedule requires reconciliation</span>
+                                <span class="text-amber-800">Schedule requires reconciliation</span>
                             @else
                                 —
                             @endif
@@ -55,8 +57,8 @@
                     @if($loan->status === 'approved' && in_array($loan->disbursement_status, ['not_started', 'failed'], true))
                         <form method="POST" action="{{ route('admin.loans.disburse', $loan->id) }}">
                             @csrf
-                            <button class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 sm:w-auto">
-                                Send M-Pesa payout
+                            <button type="submit" aria-label="Send M-Pesa payout for loan {{ $loan->id }}" class="w-full rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 sm:w-auto">
+                                Send payout
                             </button>
                         </form>
                     @elseif(in_array($loan->disbursement_status, ['processing', 'queued'], true))
@@ -67,23 +69,24 @@
                 </div>
             </article>
         @empty
-            <p class="rounded-lg border border-gray-200 px-4 py-6 text-center text-sm text-gray-500">
-                No active loans found.
+            <p class="rounded-lg border border-gray-200 px-4 py-6 text-center text-sm text-gray-700">
+                No loans found for this member and selected date filters.
             </p>
         @endforelse
     </div>
 
     <div class="hidden overflow-x-auto lg:block">
         <table class="w-full min-w-[900px] text-sm">
+            <caption class="sr-only">Loans for {{ $member->name }}, including status, balances, due dates, and available actions</caption>
             <thead>
                 <tr class="border-b bg-gray-100 text-left">
-                    <th class="whitespace-nowrap p-3">Loan ID</th>
-                    <th class="whitespace-nowrap p-3">Loan Amount</th>
-                    <th class="whitespace-nowrap p-3">Balance</th>
-                    <th class="whitespace-nowrap p-3">Status</th>
-                    <th class="whitespace-nowrap p-3">Date</th>
-                    <th class="whitespace-nowrap p-3">Next Installment</th>
-                    <th class="whitespace-nowrap p-3">Action</th>
+                    <th scope="col" class="whitespace-nowrap p-3">Loan ID</th>
+                    <th scope="col" class="whitespace-nowrap p-3">Loan Amount</th>
+                    <th scope="col" class="whitespace-nowrap p-3">Balance</th>
+                    <th scope="col" class="whitespace-nowrap p-3">Status</th>
+                    <th scope="col" class="whitespace-nowrap p-3">Application Date</th>
+                    <th scope="col" class="whitespace-nowrap p-3">Next Installment</th>
+                    <th scope="col" class="whitespace-nowrap p-3">Action</th>
                 </tr>
             </thead>
             <tbody>
@@ -92,11 +95,11 @@
                         $nextInstallment = $loan->installments->first(fn ($installment) => $installment->status !== 'paid');
                     @endphp
                     <tr class="border-b last:border-b-0">
-                        <td class="whitespace-nowrap p-3">#{{ $loan->id }}</td>
+                        <th scope="row" class="whitespace-nowrap p-3 font-medium">#{{ $loan->id }}</th>
                         <td class="whitespace-nowrap p-3 font-semibold text-green-600">KES {{ number_format($loan->amount) }}</td>
                         <td class="whitespace-nowrap p-3 font-semibold text-red-600">KES {{ number_format($loan->balance) }}</td>
                         <td class="whitespace-nowrap p-3">
-                            <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                            <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800">
                                 {{ ucfirst($loan->status) }}
                             </span>
                         </td>
@@ -106,7 +109,7 @@
                                 {{ $nextInstallment->due_date->format('d M Y') }}:
                                 KES {{ number_format((float) $nextInstallment->amount - (float) $nextInstallment->paid_amount, 2) }}
                             @elseif($loan->status === 'active')
-                                <span class="text-amber-700">Schedule requires reconciliation</span>
+                                <span class="text-amber-800">Schedule requires reconciliation</span>
                             @else
                                 —
                             @endif
@@ -115,7 +118,7 @@
                             @if($loan->status === 'approved' && in_array($loan->disbursement_status, ['not_started', 'failed'], true))
                                 <form method="POST" action="{{ route('admin.loans.disburse', $loan->id) }}">
                                     @csrf
-                                    <button class="rounded bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-700">Send M-Pesa payout</button>
+                                    <button type="submit" aria-label="Send M-Pesa payout for loan {{ $loan->id }}" class="rounded bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">Send payout</button>
                                 </form>
                             @elseif(in_array($loan->disbursement_status, ['processing', 'queued'], true))
                                 <span class="text-amber-700">Payout processing</span>
@@ -126,7 +129,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="p-6 text-center text-gray-500">No active loans found.</td>
+                        <td colspan="7" class="p-6 text-center text-gray-700">No loans found for this member and selected date filters.</td>
                     </tr>
                 @endforelse
             </tbody>

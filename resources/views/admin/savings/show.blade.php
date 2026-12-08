@@ -6,6 +6,14 @@
     {{ $member->name }} Savings History
 </h2>
 
+@include('admin.partials.date-filters')
+
+@php
+    $settledSavings = $member->savings->whereIn('status', ['completed', 'approved']);
+    $confirmedDeposits = $member->savings->where('transaction_type', 'deposit')->where('status', 'completed');
+    $lastDeposit = $confirmedDeposits->sortByDesc(fn ($saving) => $saving->confirmed_at ?? $saving->created_at)->first();
+@endphp
+
 <div class="bg-white p-6 rounded shadow">
 
     <!-- SUMMARY -->
@@ -14,21 +22,21 @@
         <div class="p-4 bg-gray-50 rounded">
             <p class="text-gray-500 text-sm">Total Savings</p>
             <p class="text-xl font-bold text-green-600">
-                KES {{ number_format($member->savings->sum('amount')) }}
+                KES {{ number_format($settledSavings->sum('amount'), 2) }}
             </p>
         </div>
 
         <div class="p-4 bg-gray-50 rounded">
             <p class="text-gray-500 text-sm">Number of Deposits</p>
             <p class="text-xl font-bold text-blue-600">
-                {{ $member->savings->count() }}
+                {{ $confirmedDeposits->count() }}
             </p>
         </div>
 
         <div class="p-4 bg-gray-50 rounded">
             <p class="text-gray-500 text-sm">Last Deposit</p>
             <p class="text-xl font-bold text-gray-700">
-                {{ optional($member->savings->sortByDesc('created_at')->first())->created_at?->format('d M Y') ?? 'N/A' }}
+                {{ $lastDeposit ? ($lastDeposit->confirmed_at ?? $lastDeposit->created_at)->format('d M Y') : 'N/A' }}
             </p>
         </div>
 
@@ -40,7 +48,9 @@
         <thead>
             <tr class="bg-gray-100 border-b">
                 <th class="p-3 text-left">Date</th>
+                <th class="p-3 text-left">Transaction</th>
                 <th class="p-3 text-left">Amount</th>
+                <th class="p-3 text-left">Status</th>
             </tr>
         </thead>
 
@@ -50,17 +60,21 @@
                 <tr class="border-b hover:bg-gray-50">
 
                     <td class="p-3">
-                        {{ $saving->created_at->format('d M Y H:i') }}
+                        {{ ($saving->confirmed_at ?? $saving->created_at)->format('d M Y H:i') }}
                     </td>
 
-                    <td class="p-3 text-green-600 font-semibold">
-                        KES {{ number_format($saving->amount) }}
+                    <td class="p-3">{{ ucfirst($saving->transaction_type) }}</td>
+
+                    <td class="p-3 font-semibold {{ $saving->amount < 0 ? 'text-red-600' : 'text-green-600' }}">
+                        KES {{ number_format(abs($saving->amount), 2) }}
                     </td>
+
+                    <td class="p-3">{{ ucfirst($saving->status) }}</td>
 
                 </tr>
             @empty
                 <tr>
-                    <td colspan="2" class="p-3 text-center text-gray-500">
+                    <td colspan="4" class="p-3 text-center text-gray-500">
                         No savings found
                     </td>
                 </tr>

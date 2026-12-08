@@ -80,12 +80,15 @@ The local seeder creates demo accounts with the password `password`. Never run i
 - Withdrawal and loan disbursements remain subject to provider confirmation and should be reconciled against Daraja and bank statements.
 - Keep regular encrypted database backups and test restoration before processing real member funds.
 - When upgrading a database with old manual loan payments, the migration marks them `pending_review` rather than treating unverified entries as provider-confirmed. Reconcile each legacy payment against trusted statements before setting its status to `completed`.
+- Admin actions that change member status, loans, withdrawals, or SACCO settings are recorded in the admin audit log, together with asynchronous M-Pesa payout results. Blocked, failed, and uncertain payout outcomes are included. Entries preserve actor ID/name, target, time, outcome, status changes, IP address, and browser user-agent; setting values and request payloads are not copied into the log. Application-level edits/deletes are prohibited, and no automatic retention cleanup is configured. The SACCO should approve a formal retention/privacy policy and restrict database and backup access. Admin and member communication currently uses in-app notifications; email/SMS delivery requires separate provider setup and testing.
 
 ## Before accepting live funds
 
 This checkout is configured for M-Pesa sandbox by default. A sandbox test is not a live payment readiness check. Before switching `MPESA_ENV` to `production`, provision and verify live Daraja credentials, registered HTTPS callbacks, B2C permissions/credentials, reconciliation procedures, and a real end-to-end test under SACCO supervision. Production email is also not configured until the hosting SMTP provider supplies its settings; password-reset delivery must be tested before launch.
 
 The configured loan rules are 12% flat interest rounded to the nearest whole shilling, a maximum loan of three times settled savings, and equal monthly installments due on the 25th. The first due date is the next 25th strictly after confirmed disbursement. Payments are allocated oldest installment first; the overdue reports include only unpaid amounts whose due date has passed. Grace periods and late fees are not configured. Active legacy loans without an installment ledger require reconciliation by SACCO staff; the system does not invent due dates for them.
+
+Admin dashboard, date-based lists, and reports support date ranges, month, and year filters; no filter means all available history. Filters can be combined. Financial events are dated by confirmation/disbursement when available, with legacy transactions falling back to their creation date; overdue installments are filtered by due date. Dashboard totals explicitly labeled all-time/current remain snapshots rather than period totals. Reported interest is recognized only for fully repaid loans and capped at the configured 12% flat-interest contract amount; confirm this convention with the SACCO's accounting policy before using it as a financial statement.
 
 ## Validation
 

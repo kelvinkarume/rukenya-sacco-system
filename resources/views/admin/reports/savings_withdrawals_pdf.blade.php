@@ -10,7 +10,7 @@
     </style>
 </head>
 <body>
-    <h1>Savings Withdrawals Report - {{ ucfirst($month == 'all' ? 'All Months' : date('F', mktime(0, 0, 0, $month, 1))) }}</h1>
+    <h1>Completed Savings Withdrawals Report - {{ $periodLabel }}</h1>
     <table>
         <thead>
             <tr>
@@ -28,7 +28,7 @@
                 <td>{{ $withdrawal->user->name ?? 'N/A' }}</td>
                 <td>KES {{ number_format($withdrawal->amount) }}</td>
                 <td>{{ ucfirst($withdrawal->status) }}</td>
-                <td>{{ $withdrawal->created_at->format('Y-m-d') }}</td>
+                <td>{{ $withdrawal->confirmed_at->format('Y-m-d') }}</td>
             </tr>
             @endforeach
         </tbody>

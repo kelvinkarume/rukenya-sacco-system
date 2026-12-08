@@ -20,6 +20,8 @@
 
     </div>
 
+    @include('admin.partials.date-filters')
+
     <!-- TABLE -->
     <div class="bg-white p-6 rounded shadow">
 

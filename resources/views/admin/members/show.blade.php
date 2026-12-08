@@ -19,6 +19,8 @@
         </div>
     </div>
 
+    @include('admin.partials.date-filters')
+
     <!-- LOANS -->
     <div class="bg-white p-6 rounded shadow overflow-x-auto">
         <h3 class="text-lg font-semibold mb-4">Loans</h3>
@@ -28,7 +30,7 @@
                     <th class="p-3 text-left">ID</th>
                     <th class="p-3 text-left">Amount</th>
                     <th class="p-3 text-left">Status</th>
-                    <th class="p-3 text-left">Created At</th>
+                    <th class="p-3 text-left">Application Date</th>
                 </tr>
             </thead>
             <tbody>
@@ -56,7 +58,9 @@
                 <tr class="border-b bg-gray-100">
                     <th class="p-3 text-left">ID</th>
                     <th class="p-3 text-left">Amount</th>
-                    <th class="p-3 text-left">Created At</th>
+                    <th class="p-3 text-left">Confirmed Date</th>
+                    <th class="p-3 text-left">Type</th>
+                    <th class="p-3 text-left">Status</th>
                 </tr>
             </thead>
             <tbody>
@@ -64,11 +68,13 @@
                     <tr class="border-b hover:bg-gray-50">
                         <td class="p-3">{{ $saving->id }}</td>
                         <td class="p-3">{{ number_format($saving->amount, 2) }}</td>
-                        <td class="p-3">{{ $saving->created_at->format('Y-m-d') }}</td>
+                        <td class="p-3">{{ ($saving->confirmed_at ?? $saving->created_at)->format('Y-m-d') }}</td>
+                        <td class="p-3">{{ ucfirst($saving->transaction_type) }}</td>
+                        <td class="p-3">{{ ucfirst($saving->status) }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="3" class="p-3 text-center text-gray-500">No savings found</td>
+                        <td colspan="5" class="p-3 text-center text-gray-500">No savings found</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -84,7 +90,8 @@
                     <th class="p-3 text-left">ID</th>
                     <th class="p-3 text-left">Loan ID</th>
                     <th class="p-3 text-left">Amount</th>
-                    <th class="p-3 text-left">Created At</th>
+                    <th class="p-3 text-left">Confirmed Date</th>
+                    <th class="p-3 text-left">Status</th>
                 </tr>
             </thead>
             <tbody>
@@ -93,11 +100,12 @@
                         <td class="p-3">{{ $payment->id }}</td>
                         <td class="p-3">{{ $payment->loan_id }}</td>
                         <td class="p-3">{{ number_format($payment->amount, 2) }}</td>
-                        <td class="p-3">{{ $payment->created_at->format('Y-m-d') }}</td>
+                        <td class="p-3">{{ ($payment->confirmed_at ?? $payment->created_at)->format('Y-m-d') }}</td>
+                        <td class="p-3">{{ str_replace('_', ' ', ucfirst($payment->status ?? 'pending review')) }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="4" class="p-3 text-center text-gray-500">No loan payments found</td>
+                        <td colspan="5" class="p-3 text-center text-gray-500">No loan payments found</td>
                     </tr>
                 @endforelse
             </tbody>

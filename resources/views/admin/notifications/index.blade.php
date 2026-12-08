@@ -15,14 +15,9 @@
         </p>
     </div>
 
+    @include('admin.partials.date-filters')
 
 
-    <!-- ALERTS -->
-    @if(session('success'))
-        <div class="p-4 bg-green-100 border border-green-400 text-green-700 rounded">
-            {{ session('success') }}
-        </div>
-    @endif
 
     <!-- STATS -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
@@ -68,7 +63,7 @@
                             <form method="POST" action="{{ route('admin.notifications.approve-loan', $loan->id) }}" class="inline">
                                 @csrf
                                 @method('PATCH')
-                                <button type="submit" class="px-4 py-2 bg-green-500 text-white text-sm rounded hover:bg-green-600 transition">
+                                <button type="submit" aria-label="Approve loan application for {{ $loan->user->name }}" class="rounded bg-green-700 px-4 py-2 text-sm text-white transition hover:bg-green-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2">
                                     <i class="fas fa-check mr-1"></i> Approve
                                 </button>
                             </form>
@@ -76,7 +71,7 @@
                             <form method="POST" action="{{ route('admin.notifications.reject-loan', $loan->id) }}" class="inline">
                                 @csrf
                                 @method('PATCH')
-                                <button type="submit" class="px-4 py-2 bg-red-500 text-white text-sm rounded hover:bg-red-600 transition" onclick="return confirm('Reject this loan application?')">
+                                <button type="submit" aria-label="Reject loan application for {{ $loan->user->name }}" class="rounded bg-red-700 px-4 py-2 text-sm text-white transition hover:bg-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2" onclick="return confirm('Reject this loan application?')">
                                     <i class="fas fa-times mr-1"></i> Reject
                                 </button>
                             </form>
@@ -122,7 +117,7 @@
                             <form method="POST" action="{{ route('admin.notifications.approve-withdrawal', $withdrawal->id) }}" class="inline">
                                 @csrf
                                 @method('PATCH')
-                                <button type="submit" class="px-4 py-2 bg-green-500 text-white text-sm rounded hover:bg-green-600 transition">
+                                <button type="submit" aria-label="Approve withdrawal for {{ $withdrawal->user->name }}" class="rounded bg-green-700 px-4 py-2 text-sm text-white transition hover:bg-green-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2">
                                     <i class="fas fa-check mr-1"></i> Approve
                                 </button>
                             </form>
@@ -130,7 +125,7 @@
                             <form method="POST" action="{{ route('admin.notifications.reject-withdrawal', $withdrawal->id) }}" class="inline">
                                 @csrf
                                 @method('PATCH')
-                                <button type="submit" class="px-4 py-2 bg-red-500 text-white text-sm rounded hover:bg-red-600 transition" onclick="return confirm('Reject this withdrawal request?')">
+                                <button type="submit" aria-label="Reject withdrawal for {{ $withdrawal->user->name }}" class="rounded bg-red-700 px-4 py-2 text-sm text-white transition hover:bg-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2" onclick="return confirm('Reject this withdrawal request?')">
                                     <i class="fas fa-times mr-1"></i> Reject
                                 </button>
                             </form>

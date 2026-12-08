@@ -6,6 +6,7 @@ use App\Models\Saving;
 use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\Notification;
+use App\Services\AdminAuditLogger;
 use App\Services\LoanInstallmentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -13,8 +14,10 @@ use Illuminate\Support\Facades\DB;
 
 class MpesaCallbackController extends Controller
 {
-    public function __construct(private LoanInstallmentService $installmentService)
-    {
+    public function __construct(
+        private LoanInstallmentService $installmentService,
+        private AdminAuditLogger $auditLogger
+    ) {
     }
 
     // 1. YOUR EXISTING STK DEPOSIT CALLBACK LOGIC
@@ -76,6 +79,7 @@ class MpesaCallbackController extends Controller
                     'status' => 'completed',
                     'description' => 'M-Pesa Deposit Completed Successfully.',
                     'mpesa_receipt_number' => $receiptNumber,
+                    'confirmed_at' => now(),
                 ]);
                 return;
             }
@@ -132,6 +136,7 @@ class MpesaCallbackController extends Controller
             $newBalance = ($balanceCents - $amountCents) / 100;
             $loan->balance = $newBalance;
             $loan->status = $newBalance === 0.0 ? 'completed' : 'active';
+            $loan->completed_at = $newBalance === 0.0 ? now() : null;
             $loan->save();
 
             $payment->update([
@@ -176,7 +181,7 @@ class MpesaCallbackController extends Controller
             $result['ConversationID'] ?? null,
         ]);
 
-        DB::transaction(function () use ($conversationIds, $result, $resultCode, $resultDesc, $transactionAmount, $receiptNumber) {
+        DB::transaction(function () use ($request, $conversationIds, $result, $resultCode, $resultDesc, $transactionAmount, $receiptNumber) {
             $withdrawal = Saving::where('transaction_type', 'withdrawal')
                 ->where('status', 'approved')
                 ->whereIn('checkout_request_id', $conversationIds)
@@ -185,9 +190,25 @@ class MpesaCallbackController extends Controller
 
             if ($withdrawal) {
                 if ((int) $resultCode !== 0) {
+                    $previousStatus = $withdrawal->status;
                     $withdrawal->update([
                         'status' => 'failed',
                         'description' => 'M-Pesa B2C rejection: ' . $resultDesc,
+                    ]);
+                    $this->auditLogger->record(
+                        $request,
+                        'withdrawal.payout_failed',
+                        'failed',
+                        'M-Pesa confirmed that the withdrawal payout failed.',
+                        $withdrawal,
+                        ['status' => ['from' => $previousStatus, 'to' => $withdrawal->status]],
+                        'M-Pesa callback'
+                    );
+                    Notification::create([
+                        'user_id' => $withdrawal->user_id,
+                        'title' => 'Withdrawal Failed',
+                        'message' => 'M-Pesa could not complete your withdrawal. The SACCO office will review it; contact them if you need assistance.',
+                        'type' => 'withdrawal_failed',
                     ]);
                     return;
                 }
@@ -205,7 +226,23 @@ class MpesaCallbackController extends Controller
                 $withdrawal->update([
                     'status' => 'completed',
                     'mpesa_receipt_number' => $receiptNumber,
+                    'confirmed_at' => now(),
                     'description' => 'Withdrawal disbursed successfully via M-Pesa B2C.',
+                ]);
+                $this->auditLogger->record(
+                    $request,
+                    'withdrawal.payout_completed',
+                    'success',
+                    'M-Pesa confirmed the withdrawal payout.',
+                    $withdrawal,
+                    ['status' => ['from' => 'approved', 'to' => 'completed']],
+                    'M-Pesa callback'
+                );
+                Notification::create([
+                    'user_id' => $withdrawal->user_id,
+                    'title' => 'Withdrawal Completed',
+                    'message' => 'Your withdrawal of KES ' . number_format(abs((float) $withdrawal->amount), 2) . ' has been confirmed by M-Pesa.',
+                    'type' => 'withdrawal_completed',
                 ]);
                 return;
             }
@@ -220,7 +257,17 @@ class MpesaCallbackController extends Controller
             }
 
             if ((int) $resultCode !== 0) {
+                $previousStatus = $loan->disbursement_status;
                 $loan->update(['disbursement_status' => 'failed']);
+                $this->auditLogger->record(
+                    $request,
+                    'loan.disbursement_failed',
+                    'failed',
+                    'M-Pesa confirmed that the loan disbursement failed.',
+                    $loan,
+                    ['disbursement_status' => ['from' => $previousStatus, 'to' => $loan->disbursement_status]],
+                    'M-Pesa callback'
+                );
                 Notification::create([
                     'user_id' => $loan->user_id,
                     'title' => 'Loan Disbursement Failed',
@@ -241,6 +288,8 @@ class MpesaCallbackController extends Controller
             }
 
             $disbursedAt = now();
+            $previousStatus = $loan->status;
+            $previousDisbursementStatus = $loan->disbursement_status;
             $this->installmentService->createSchedule($loan, $disbursedAt);
             $loan->update([
                 'status' => 'active',
@@ -248,6 +297,18 @@ class MpesaCallbackController extends Controller
                 'disbursement_receipt_number' => $receiptNumber,
                 'disbursed_at' => $disbursedAt,
             ]);
+            $this->auditLogger->record(
+                $request,
+                'loan.disbursement_completed',
+                'success',
+                'M-Pesa confirmed the loan disbursement.',
+                $loan,
+                [
+                    'status' => ['from' => $previousStatus, 'to' => $loan->status],
+                    'disbursement_status' => ['from' => $previousDisbursementStatus, 'to' => $loan->disbursement_status],
+                ],
+                'M-Pesa callback'
+            );
             Notification::create([
                 'user_id' => $loan->user_id,
                 'title' => 'Loan Disbursed',

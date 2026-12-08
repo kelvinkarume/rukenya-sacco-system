@@ -9,12 +9,6 @@
         </div>
     </div>
 
-    @if(session('success'))
-        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-emerald-800">
-            {{ session('success') }}
-        </div>
-    @endif
-
     <div class="grid gap-6 xl:grid-cols-3">
         <form action="{{ route('admin.settings.save') }}" method="POST" class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             @csrf

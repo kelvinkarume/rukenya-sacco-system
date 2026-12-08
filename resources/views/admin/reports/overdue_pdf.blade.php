@@ -10,7 +10,7 @@
     </style>
 </head>
 <body>
-    <h1>Overdue Loan Report - {{ ucfirst($month == 'all' ? 'All Months' : date('F', mktime(0, 0, 0, $month, 1))) }}</h1>
+    <h1>Overdue Loan Report - {{ $periodLabel }}</h1>
     <table>
         <thead>
             <tr>

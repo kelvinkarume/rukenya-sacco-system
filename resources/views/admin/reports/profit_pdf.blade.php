@@ -7,7 +7,7 @@
     </style>
 </head>
 <body>
-    <h1>Profit Report - {{ ucfirst($month == 'all' ? 'All Months' : date('F', mktime(0, 0, 0, $month, 1))) }}</h1>
-    <p>Total Profit: KES {{ number_format($totalProfit) }}</p>
+    <h1>Interest on Fully Repaid Loans - {{ $periodLabel }}</h1>
+    <p>Recognized interest, capped at contracted 12% flat interest: KES {{ number_format($totalProfit, 2) }}</p>
 </body>
 </html>

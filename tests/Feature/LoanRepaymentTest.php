@@ -370,6 +370,11 @@ class LoanRepaymentTest extends TestCase
         $this->assertSame('B2C123', $loan->fresh()->disbursement_receipt_number);
         $this->assertCount(12, $loan->fresh()->installments);
         $this->assertSame(1, Notification::where('user_id', $user->id)->count());
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'loan.disbursement_completed',
+            'actor_name' => 'M-Pesa callback',
+            'subject_id' => (string) $loan->id,
+        ]);
     }
 
     public function test_withdrawal_is_completed_only_after_matching_b2c_payout(): void
@@ -388,6 +393,11 @@ class LoanRepaymentTest extends TestCase
 
         $this->assertSame('completed', $withdrawal->fresh()->status);
         $this->assertSame('B2C456', $withdrawal->fresh()->mpesa_receipt_number);
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'withdrawal.payout_completed',
+            'actor_name' => 'M-Pesa callback',
+            'subject_id' => (string) $withdrawal->id,
+        ]);
     }
 
     public function test_mismatched_b2c_amount_does_not_activate_a_loan(): void

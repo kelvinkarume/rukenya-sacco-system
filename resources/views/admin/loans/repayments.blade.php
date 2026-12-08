@@ -6,6 +6,8 @@
 
     <h2 class="text-xl font-bold mb-6">Loan Repayments Summary</h2>
 
+    @include('admin.partials.date-filters')
+
     <div class="overflow-x-auto">
 
         <table class="w-full text-sm">

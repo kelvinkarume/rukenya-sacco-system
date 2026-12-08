@@ -2,34 +2,22 @@
 
 @section('content')
 
-<h2 class="text-2xl font-bold mb-6">Withdrawal Requests</h2>
+<h1 class="mb-6 text-2xl font-bold text-gray-900">Withdrawal Requests</h1>
 
-<!-- Alert Messages -->
-@if ($message = Session::get('success'))
-    <div class="mb-6 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded">
-        {{ $message }}
-    </div>
-@endif
-
-@if ($errors->any())
-    <div class="mb-6 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
-        @foreach ($errors->all() as $error)
-            <p>{{ $error }}</p>
-        @endforeach
-    </div>
-@endif
+@include('admin.partials.date-filters')
 
 <!-- Withdrawal Requests Table -->
 <div class="bg-white rounded shadow overflow-x-auto">
     <table class="w-full text-sm">
+        <caption class="sr-only">Member withdrawal requests awaiting review</caption>
         <thead>
             <tr class="border-b bg-gray-100">
-                <th class="p-4 text-left font-semibold">Member Name</th>
-                <th class="p-4 text-left font-semibold">Email</th>
-                <th class="p-4 text-left font-semibold">Amount (KES)</th>
-                <th class="p-4 text-left font-semibold">Requested Date</th>
-                <th class="p-4 text-left font-semibold">Status</th>
-                <th class="p-4 text-left font-semibold">Actions</th>
+                <th scope="col" class="p-4 text-left font-semibold">Member Name</th>
+                <th scope="col" class="p-4 text-left font-semibold">Email</th>
+                <th scope="col" class="p-4 text-left font-semibold">Amount (KES)</th>
+                <th scope="col" class="p-4 text-left font-semibold">Requested Date</th>
+                <th scope="col" class="p-4 text-left font-semibold">Status</th>
+                <th scope="col" class="p-4 text-left font-semibold">Actions</th>
             </tr>
         </thead>
         <tbody>
@@ -49,7 +37,8 @@
                         <form action="{{ route('admin.savings.withdrawals.approve', $withdrawal->id) }}" method="POST" class="inline">
                             @csrf
                             <button type="submit"
-                                    class="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700 transition"
+                                    aria-label="Approve withdrawal for {{ $withdrawal->user->name }}"
+                                    class="rounded bg-green-700 px-3 py-2 text-xs text-white transition hover:bg-green-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2"
                                     onclick="return confirm('Approve withdrawal for {{ $withdrawal->user->name }}?')">
                                 <i class="fas fa-check"></i> Approve
                             </button>
@@ -59,7 +48,8 @@
                         <form action="{{ route('admin.savings.withdrawals.reject', $withdrawal->id) }}" method="POST" class="inline">
                             @csrf
                             <button type="submit"
-                                    class="bg-red-600 text-white px-3 py-1 rounded text-xs hover:bg-red-700 transition"
+                                    aria-label="Reject withdrawal for {{ $withdrawal->user->name }}"
+                                    class="rounded bg-red-700 px-3 py-2 text-xs text-white transition hover:bg-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2"
                                     onclick="return confirm('Reject withdrawal for {{ $withdrawal->user->name }}?')">
                                 <i class="fas fa-times"></i> Reject
                             </button>

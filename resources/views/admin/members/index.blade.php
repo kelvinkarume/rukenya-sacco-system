@@ -4,6 +4,8 @@
 
 <h2 class="text-2xl font-bold mb-6">All Members</h2>
 
+@include('admin.partials.date-filters')
+
 <div class="bg-white p-6 rounded shadow overflow-x-auto">
 
     <table class="w-full text-sm">

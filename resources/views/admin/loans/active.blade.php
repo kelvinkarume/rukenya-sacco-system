@@ -17,6 +17,8 @@
 
     </div>
 
+    @include('admin.partials.date-filters')
+
     <!-- TABLE -->
     <div class="overflow-x-auto">
 

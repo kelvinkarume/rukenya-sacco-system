@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Loan;
 use App\Models\LoanInstallment;
 use App\Models\LoanPayment;
+use App\Services\LoanInterestCalculator;
+use App\Support\AdminDateFilter;
+use Illuminate\Http\Request;
 
 class AdminPaymentController extends AdminController
 {
@@ -14,56 +17,32 @@ class AdminPaymentController extends AdminController
         $this->shareNotifications();
     }
     // 1. ALL PAYMENTS
-    public function index()
+    public function index(Request $request)
 {
-    $members = \App\Models\User::with(['loans' => function ($query) {
-            $query->whereIn('status', ['active', 'completed'])
-                ->with('payments');
-        }])
-        ->get()
-        ->map(function ($user) {
+    $filter = new AdminDateFilter($request);
+    $filter->values();
+    $query = LoanPayment::with(['user', 'loan'])
+        ->whereHas('loan');
+    $filter->apply($query, 'loan_payments.confirmed_at', 'loan_payments.created_at');
+    $totalPaid = (clone $query)->where('status', 'completed')->sum('amount');
+    $payments = $query->orderByRaw('COALESCE(loan_payments.confirmed_at, loan_payments.created_at) DESC')
+        ->paginate(50)
+        ->withQueryString();
 
-            $loans = $user->loans;
-
-            $totalLoan = $loans->sum('amount');
-            $totalPaid = $loans->flatMap->payments->sum('amount');
-            $balance = $loans->sum('balance');
-
-            // STATUS LOGIC
-            if ($balance <= 0 && $totalLoan > 0) {
-                $status = 'Fully Paid';
-            } elseif ($totalPaid > 0) {
-                $status = 'Partial';
-            } else {
-                $status = 'No Payments';
-            }
-
-            return [
-                'user_id' => $user->id,
-                'name' => $user->name,
-                'total_loans' => $totalLoan,
-                'total_paid' => $totalPaid,
-                'balance' => max($balance, 0),
-                'status' => $status,
-                'last_payment' => optional(
-                    $loans->flatMap->payments->sortByDesc('created_at')->first()
-                )->created_at,
-            ];
-        })
-        ->filter(fn($m) => $m['total_loans'] > 0)
-        ->values();
-
-    return view('admin.payments.index', compact('members'));
+    return view('admin.payments.index', compact('payments', 'totalPaid'));
 }
 
     // 2. OUTSTANDING LOANS
-   public function overdue()
+   public function overdue(Request $request)
 {
-    $overdueInstallments = LoanInstallment::with('loan.user')
+    $filter = new AdminDateFilter($request);
+    $filter->values();
+    $query = LoanInstallment::with('loan.user')
         ->whereDate('due_date', '<', today())
         ->whereColumn('paid_amount', '<', 'amount')
-        ->whereHas('loan', fn ($query) => $query->where('status', 'active'))
-        ->get();
+        ->whereHas('loan', fn ($loanQuery) => $loanQuery->where('status', 'active'));
+    $filter->apply($query, 'due_date');
+    $overdueInstallments = $query->get();
 
     $members = $overdueInstallments
         ->groupBy(fn ($installment) => $installment->loan->user_id)
@@ -86,18 +65,16 @@ class AdminPaymentController extends AdminController
 }
 
     // 3. TOTAL PROFIT (INTEREST ONLY)
-    public function profit()
+    public function profit(Request $request)
 {
-    $profit = Loan::with('payments')
-        ->whereIn('status', ['active', 'completed'])
-        ->get()
-        ->sum(function ($loan) {
-
-            $totalPaid = $loan->payments->sum('amount');
-
-            // interest earned = what user paid minus principal
-            return max($totalPaid - $loan->amount, 0);
-        });
+    $filter = new AdminDateFilter($request);
+    $filter->values();
+    $query = Loan::with('payments')
+        ->where('status', 'completed');
+    $filter->apply($query, 'loans.completed_at', "(SELECT MAX(COALESCE(loan_payments.confirmed_at, loan_payments.created_at)) FROM loan_payments WHERE loan_payments.loan_id = loans.id AND loan_payments.status = 'completed')");
+    $loans = $query->get();
+    $calculator = app(LoanInterestCalculator::class);
+    $profit = $loans->sum(fn ($loan) => $calculator->realizedOnCompletedLoan($loan)) / 100;
 
     return view('admin.payments.profit', compact('profit'));
 }

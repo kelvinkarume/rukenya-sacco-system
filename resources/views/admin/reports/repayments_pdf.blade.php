@@ -10,14 +10,14 @@
     </style>
 </head>
 <body>
-    <h1>Repayments Report - {{ ucfirst($month == 'all' ? 'All Months' : date('F', mktime(0, 0, 0, $month, 1))) }}</h1>
+    <h1>Confirmed Repayments Report - {{ $periodLabel }}</h1>
     <table>
         <thead>
             <tr>
                 <th>Member Name</th>
                 <th>Loan ID</th>
                 <th>Amount</th>
-                <th>Created At</th>
+                <th>Confirmed At</th>
             </tr>
         </thead>
         <tbody>
@@ -26,7 +26,7 @@
                 <td>{{ $repayment->user->name ?? 'N/A' }}</td>
                 <td>{{ $repayment->loan_id }}</td>
                 <td>KES {{ number_format($repayment->amount) }}</td>
-                <td>{{ $repayment->created_at->format('Y-m-d') }}</td>
+                <td>{{ $repayment->confirmed_at->format('Y-m-d') }}</td>
             </tr>
             @endforeach
         </tbody>

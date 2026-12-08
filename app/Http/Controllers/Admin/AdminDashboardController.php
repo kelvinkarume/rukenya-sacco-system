@@ -8,6 +8,9 @@ use App\Models\Saving;
 use App\Models\Loan;
 use App\Models\LoanPayment;
 use Carbon\Carbon;
+use App\Services\LoanInterestCalculator;
+use App\Support\AdminDateFilter;
+use Illuminate\Http\Request;
 
 class AdminDashboardController extends AdminController
 {
@@ -15,54 +18,60 @@ class AdminDashboardController extends AdminController
     {
         $this->shareNotifications();
     }
-    public function index()
+    public function index(Request $request)
     {
-        // =====================
-        // CORE METRICS
-        // =====================
+        $filter = new AdminDateFilter($request);
+        $filters = $filter->values();
+
         $totalMembers = User::where('role', 'member')->count();
 
-        $totalSavings = Saving::whereIn('status', ['completed', 'approved'])->sum('amount');
+        $savingsQuery = Saving::where('status', 'completed');
+        $filter->apply($savingsQuery, 'savings.confirmed_at', 'savings.created_at');
+        $totalSavings = $savingsQuery->sum('amount');
 
-        $totalLoans = Loan::whereIn('status', ['active', 'completed'])
-    ->sum('amount');
-        $outstandingLoans = Loan::where('status', 'active')
-            ->sum('balance');
+        $loansQuery = Loan::whereIn('status', ['active', 'completed'])
+            ->whereNotNull('disbursed_at');
+        $filter->apply($loansQuery, 'disbursed_at');
+        $totalLoans = $loansQuery->sum('amount');
 
-        $totalRepayments = LoanPayment::where('status', 'completed')->sum('amount');
+        $outstandingLoans = Loan::where('status', 'active')->sum('balance');
 
-        $profit = Loan::where('status', 'completed')
-            ->with('payments')
-            ->get()
-            ->sum(fn ($loan) => max($loan->payments->sum('amount') - $loan->amount, 0));
+        $repaymentsQuery = LoanPayment::where('status', 'completed');
+        $filter->apply($repaymentsQuery, 'loan_payments.confirmed_at', 'loan_payments.created_at');
+        $totalRepayments = $repaymentsQuery->sum('amount');
 
-        // =====================
-        // QUICK STATS (FIXED TYPES)
-        // =====================
-        $recentMembers = User::where('role', 'member')
-            ->where('created_at', '>=', now()->subDays(7))
-            ->count();
+        $completedLoansQuery = Loan::with('payments')->where('status', 'completed');
+        $filter->apply($completedLoansQuery, 'loans.completed_at', "(SELECT MAX(COALESCE(loan_payments.confirmed_at, loan_payments.created_at)) FROM loan_payments WHERE loan_payments.loan_id = loans.id AND loan_payments.status = 'completed')");
+        $calculator = app(LoanInterestCalculator::class);
+        $profit = $completedLoansQuery->get()
+            ->sum(fn ($loan) => $calculator->realizedOnCompletedLoan($loan)) / 100;
 
-        $pendingLoans = Loan::where('status', 'pending')->count();
+        $newMembersQuery = User::where('role', 'member');
+        $filter->apply($newMembersQuery, 'created_at');
+        $newMembers = $newMembersQuery->count();
 
-        $topSavers = Saving::select('user_id')
-            ->groupBy('user_id')
-            ->get()
-            ->count();
+        $pendingLoansQuery = Loan::where('status', 'pending');
+        $filter->apply($pendingLoansQuery, 'created_at');
+        $pendingLoans = $pendingLoansQuery->count();
 
-        // =====================
-        // PIE CHART (LOANS STATUS)
-        // =====================
+        $topSaversQuery = Saving::where('transaction_type', 'deposit')
+            ->where('status', 'completed');
+        $filter->apply($topSaversQuery, 'savings.confirmed_at', 'savings.created_at');
+        $topSavers = $topSaversQuery->distinct()->count('user_id');
+
+        $loanStatsQuery = Loan::query()
+            ->selectRaw('status, COUNT(*) AS aggregate')
+            ->groupBy('status');
+        $filter->apply($loanStatsQuery, 'created_at');
+        $loanStatusCounts = $loanStatsQuery->pluck('aggregate', 'status');
         $loanStats = [
-            Loan::where('status', 'active')->count(),
-            Loan::where('status', 'pending')->count(),
-            Loan::where('status', 'rejected')->count(),
-            Loan::where('status', 'completed')->count(),
+            $loanStatusCounts['active'] ?? 0,
+            $loanStatusCounts['pending'] ?? 0,
+            $loanStatusCounts['approved'] ?? 0,
+            $loanStatusCounts['rejected'] ?? 0,
+            $loanStatusCounts['completed'] ?? 0,
         ];
 
-        // =====================
-        // BAR CHART (FINANCIALS)
-        // =====================
         $financialData = [
             $totalSavings,
             $totalLoans,
@@ -70,34 +79,25 @@ class AdminDashboardController extends AdminController
             $profit
         ];
 
-        // =====================
-        // LINE CHART (6 MONTHS)
-        // =====================
-        $monthlyRepayments = [];
-
-        for ($i = 5; $i >= 0; $i--) {
-            $date = Carbon::now()->subMonths($i);
-
-            $monthlyRepayments[] = LoanPayment::whereYear('created_at', $date->year)
-                ->whereMonth('created_at', $date->month)
-                ->where('status', 'completed')
-                ->sum('amount');
-        }
-
-        $months = [];
-
-        for ($i = 5; $i >= 0; $i--) {
-            $months[] = Carbon::now()->subMonths($i)->format('M');
-        }
+        $repaymentRecords = (clone $repaymentsQuery)->get(['amount', 'confirmed_at', 'created_at']);
+        $repaymentBuckets = $repaymentRecords->groupBy(fn ($payment) =>
+            ($payment->confirmed_at ?? $payment->created_at)->format('Y-m')
+        )->map(fn ($payments) => $payments->sum('amount'))->sortKeys();
+        $months = $repaymentBuckets->keys()
+            ->map(fn ($month) => Carbon::parse($month . '-01')->format('M Y'))
+            ->values()
+            ->all();
+        $monthlyRepayments = $repaymentBuckets->values()->all();
 
         return view('admin.dashboard', compact(
+            'filters',
             'totalMembers',
             'totalSavings',
             'totalLoans',
             'outstandingLoans',
             'totalRepayments',
             'profit',
-            'recentMembers',
+            'newMembers',
             'pendingLoans',
             'topSavers',
             'loanStats',
@@ -106,4 +106,5 @@ class AdminDashboardController extends AdminController
             'months'
         ));
     }
+
 }

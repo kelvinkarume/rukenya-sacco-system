@@ -6,6 +6,8 @@
 
     <h2 class="text-xl font-bold mb-6">Repayment Details</h2>
 
+    @include('admin.partials.date-filters')
+
     <table class="w-full text-sm">
 
         <thead>
@@ -30,7 +32,7 @@
                         KES {{ number_format($payment->balance_after) }}
                     </td>
                     <td class="p-3 text-gray-500">
-                        {{ $payment->created_at->format('d M Y') }}
+                        {{ ($payment->confirmed_at ?? $payment->created_at)->format('d M Y') }}
                     </td>
                 </tr>
 

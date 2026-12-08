@@ -7,7 +7,10 @@ use App\Models\Loan;
 use App\Models\LoanInstallment;
 use App\Models\LoanPayment;
 use App\Models\Saving;
+use App\Services\LoanInterestCalculator;
+use App\Support\AdminDateFilter;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use PDF;
 
 class AdminReportController extends AdminController
@@ -18,127 +21,93 @@ class AdminReportController extends AdminController
     }
     public function loans(Request $request)
     {
-        $month = $request->get('month', 'all');
-        $query = Loan::whereIn('status', ['approved', 'active', 'completed']); // Include completed loans
-
-        if ($month != 'all') {
-            $query->whereMonth('created_at', $month)->whereYear('created_at', now()->year);
-        }
-
-        $loans = $query->get();
-
-        // Chart data: loans per month (approved/active/completed)
-        $chartData = Loan::whereIn('status', ['approved', 'active', 'completed'])
-            ->whereYear('created_at', now()->year)
-            ->get(['created_at'])
-            ->countBy(fn ($loan) => $loan->created_at->month)
-            ->toArray();
-
-        $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        $data = [];
-        for ($i = 1; $i <= 12; $i++) {
-            $data[] = $chartData[$i] ?? 0;
-        }
+        $filter = new AdminDateFilter($request);
+        $filters = $filter->values();
+        $query = Loan::with('user')
+            ->whereIn('status', ['active', 'completed'])
+            ->whereNotNull('disbursed_at');
+        $filter->apply($query, 'disbursed_at');
+        $loans = $query->orderByDesc('disbursed_at')->get();
+        [$labels, $data] = $this->timeline(
+            $loans,
+            fn ($loan) => $loan->disbursed_at,
+            fn () => 1
+        );
+        $periodLabel = $this->periodLabel($filters);
 
         if ($request->get('export') == 'pdf') {
-            $pdf = PDF::loadView('admin.reports.loans_pdf', compact('loans', 'month'));
+            $pdf = PDF::loadView('admin.reports.loans_pdf', compact('loans', 'periodLabel'));
             return $pdf->download('loans_report.pdf');
         } elseif ($request->get('export') == 'csv') {
-            return $this->exportCsv($loans, ['id', 'user_id', 'amount', 'status', 'created_at'], 'loans_report.csv');
+            return $this->exportCsv($loans, ['id', 'user_id', 'amount', 'status', 'disbursed_at'], 'loans_report.csv');
         }
 
-        return view('admin.reports.loans', compact('loans', 'month', 'labels', 'data'));
+        return view('admin.reports.loans', compact('loans', 'filters', 'labels', 'data'));
     }
 
     public function repayments(Request $request)
     {
-        $month = $request->get('month', 'all');
-        $query = LoanPayment::with('loan')
+        $filter = new AdminDateFilter($request);
+        $filters = $filter->values();
+        $query = LoanPayment::with(['loan.user'])
             ->where('status', 'completed')
-            ->whereHas('loan', function ($q) {
-            $q->whereIn('status', ['approved', 'active', 'completed']); // Include completed loans
-        });
-
-        if ($month != 'all') {
-            $query->whereMonth('created_at', $month)->whereYear('created_at', now()->year);
-        }
-
-        $repayments = $query->get();
-
-        // Chart data: repayments per month (only for approved/active/completed loans)
-        $chartData = LoanPayment::with('loan')
-            ->where('status', 'completed')
-            ->whereHas('loan', function ($q) {
-                $q->whereIn('status', ['approved', 'active', 'completed']);
-            })
-            ->whereYear('loan_payments.created_at', now()->year)
-            ->get(['amount', 'created_at'])
-            ->groupBy(fn ($payment) => $payment->created_at->month)
-            ->map(fn ($payments) => $payments->sum('amount'))
-            ->toArray();
-
-        $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        $data = [];
-        for ($i = 1; $i <= 12; $i++) {
-            $data[] = $chartData[$i] ?? 0;
-        }
+            ->whereHas('loan', fn ($loanQuery) => $loanQuery->whereIn('status', ['active', 'completed']));
+        $filter->apply($query, 'loan_payments.confirmed_at', 'loan_payments.created_at');
+        $repayments = $query->orderByRaw('COALESCE(loan_payments.confirmed_at, loan_payments.created_at) DESC')->get();
+        $repayments->each(fn ($payment) => $payment->confirmed_at = $payment->confirmed_at ?? $payment->created_at);
+        [$labels, $data] = $this->timeline(
+            $repayments,
+            fn ($payment) => $payment->confirmed_at ?? $payment->created_at,
+            fn ($payment) => (float) $payment->amount
+        );
+        $periodLabel = $this->periodLabel($filters);
 
         if ($request->get('export') == 'pdf') {
-            $pdf = PDF::loadView('admin.reports.repayments_pdf', compact('repayments', 'month'));
+            $pdf = PDF::loadView('admin.reports.repayments_pdf', compact('repayments', 'periodLabel'));
             return $pdf->download('repayments_report.pdf');
         } elseif ($request->get('export') == 'csv') {
-            return $this->exportCsv($repayments, ['id', 'loan_id', 'amount', 'created_at'], 'repayments_report.csv');
+            return $this->exportCsv($repayments, ['id', 'loan_id', 'amount', 'confirmed_at'], 'repayments_report.csv');
         }
 
-        return view('admin.reports.repayments', compact('repayments', 'month', 'labels', 'data'));
+        return view('admin.reports.repayments', compact('repayments', 'filters', 'labels', 'data'));
     }
 
     public function savings(Request $request)
     {
-        $month = $request->get('month', 'all');
-        $query = Saving::whereIn('status', ['completed', 'approved']);
-
-        if ($month != 'all') {
-            $query->whereMonth('created_at', $month)->whereYear('created_at', now()->year);
-        }
-
-        $savings = $query->get();
-
-        // Chart data: savings per month
-        $chartData = Saving::whereIn('status', ['completed', 'approved'])
-            ->whereYear('created_at', now()->year)
-            ->get(['amount', 'created_at'])
-            ->groupBy(fn ($saving) => $saving->created_at->month)
-            ->map(fn ($savings) => $savings->sum('amount'))
-            ->toArray();
-
-        $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        $data = [];
-        for ($i = 1; $i <= 12; $i++) {
-            $data[] = $chartData[$i] ?? 0;
-        }
+        $filter = new AdminDateFilter($request);
+        $filters = $filter->values();
+        $query = Saving::with('user')
+            ->where('transaction_type', 'deposit')
+            ->where('status', 'completed');
+        $filter->apply($query, 'savings.confirmed_at', 'savings.created_at');
+        $savings = $query->orderByRaw('COALESCE(savings.confirmed_at, savings.created_at) DESC')->get();
+        $savings->each(fn ($saving) => $saving->confirmed_at = $saving->confirmed_at ?? $saving->created_at);
+        [$labels, $data] = $this->timeline(
+            $savings,
+            fn ($saving) => $saving->confirmed_at ?? $saving->created_at,
+            fn ($saving) => (float) $saving->amount
+        );
+        $periodLabel = $this->periodLabel($filters);
 
         if ($request->get('export') == 'pdf') {
-            $pdf = PDF::loadView('admin.reports.savings_pdf', compact('savings', 'month'));
+            $pdf = PDF::loadView('admin.reports.savings_pdf', compact('savings', 'periodLabel'));
             return $pdf->download('savings_report.pdf');
         } elseif ($request->get('export') == 'csv') {
-            return $this->exportCsv($savings, ['id', 'user_id', 'amount', 'created_at'], 'savings_report.csv');
+            return $this->exportCsv($savings, ['id', 'user_id', 'amount', 'confirmed_at'], 'savings_report.csv');
         }
 
-        return view('admin.reports.savings', compact('savings', 'month', 'labels', 'data'));
+        return view('admin.reports.savings', compact('savings', 'filters', 'labels', 'data'));
     }
 
     public function overdue(Request $request)
     {
-        $month = $request->get('month', 'all');
+        $filter = new AdminDateFilter($request);
+        $filters = $filter->values();
         $query = LoanInstallment::with('loan.user')
             ->whereDate('due_date', '<', today())
             ->whereColumn('paid_amount', '<', 'amount')
             ->whereHas('loan', fn ($loanQuery) => $loanQuery->where('status', 'active'));
-
-        if ($month != 'all') {
-            $query->whereMonth('due_date', $month)->whereYear('due_date', now()->year);
-        }
+        $filter->apply($query, 'due_date');
 
         $overdueInstallments = $query->get();
         $overdueMembers = $overdueInstallments
@@ -157,119 +126,119 @@ class AdminReportController extends AdminController
             })
             ->values();
 
-        $chartData = LoanInstallment::whereDate('due_date', '<', today())
-            ->whereColumn('paid_amount', '<', 'amount')
-            ->whereHas('loan', fn ($loanQuery) => $loanQuery->where('status', 'active'))
-            ->whereYear('due_date', now()->year)
-            ->get(['due_date', 'amount', 'paid_amount'])
-            ->groupBy(fn ($installment) => $installment->due_date->month)
-            ->map(fn ($installments) => $installments->sum(fn ($installment) =>
-                (float) $installment->amount - (float) $installment->paid_amount
-            ))
-            ->toArray();
-
-        $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        $data = [];
-        for ($i = 1; $i <= 12; $i++) {
-            $data[] = $chartData[$i] ?? 0;
-        }
+        [$labels, $data] = $this->timeline(
+            $overdueInstallments,
+            fn ($installment) => $installment->due_date,
+            fn ($installment) => (float) $installment->amount - (float) $installment->paid_amount
+        );
+        $periodLabel = $this->periodLabel($filters);
 
         if ($request->get('export') == 'pdf') {
-            $pdf = PDF::loadView('admin.reports.overdue_pdf', compact('overdueMembers', 'month'));
+            $pdf = PDF::loadView('admin.reports.overdue_pdf', compact('overdueMembers', 'periodLabel'));
             return $pdf->download('overdue_report.pdf');
         } elseif ($request->get('export') == 'csv') {
             return $this->exportCsv($overdueMembers, ['user_id', 'name', 'loans_count', 'total_balance'], 'overdue_report.csv');
         }
 
-        return view('admin.reports.overdue', compact('overdueMembers', 'month', 'labels', 'data'));
+        return view('admin.reports.overdue', compact('overdueMembers', 'filters', 'labels', 'data'));
     }
 
     public function profit(Request $request)
     {
-        $month = $request->get('month', 'all');
-
-        // Get loans with their payments
-        $loansQuery = Loan::with('payments')->whereIn('status', ['approved', 'active', 'completed']);
-
-        if ($month != 'all') {
-            $loansQuery->whereMonth('created_at', $month)->whereYear('created_at', now()->year);
-        }
-
-        $loans = $loansQuery->get();
-
-        // Calculate profit: total payments received - total principal lent
-        $totalProfit = 0;
-        $monthlyProfits = [];
-
-        foreach ($loans as $loan) {
-            $totalPaid = $loan->payments->sum('amount');
-            $principal = $loan->amount;
-            $profit = $totalPaid - $principal;
-
-            // Only count profit if loan has been paid (avoid negative profit for new loans)
-            if ($totalPaid > 0) {
-                $totalProfit += max(0, $profit); // Ensure no negative profit
-
-                $monthKey = $loan->created_at->format('n'); // 1-12
-                if (!isset($monthlyProfits[$monthKey])) {
-                    $monthlyProfits[$monthKey] = 0;
-                }
-                $monthlyProfits[$monthKey] += max(0, $profit);
-            }
-        }
-
-        // Chart data: profit per month
-        $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        $data = [];
-        for ($i = 1; $i <= 12; $i++) {
-            $data[] = $monthlyProfits[$i] ?? 0;
-        }
+        $filter = new AdminDateFilter($request);
+        $filters = $filter->values();
+        $query = Loan::with('payments')
+            ->where('status', 'completed');
+        $filter->apply($query, 'loans.completed_at', "(SELECT MAX(COALESCE(loan_payments.confirmed_at, loan_payments.created_at)) FROM loan_payments WHERE loan_payments.loan_id = loans.id AND loan_payments.status = 'completed')");
+        $loans = $query->get();
+        $interestCalculator = app(LoanInterestCalculator::class);
+        $profitByLoan = $loans->mapWithKeys(fn ($loan) => [
+            $loan->id => $interestCalculator->realizedOnCompletedLoan($loan) / 100,
+        ]);
+        $totalProfit = $profitByLoan->sum();
+        [$labels, $data] = $this->timeline(
+            $loans,
+            fn ($loan) => $loan->completed_at ?? $loan->payments->max('confirmed_at') ?? $loan->payments->max('created_at'),
+            fn ($loan) => $profitByLoan[$loan->id] ?? 0
+        );
+        $periodLabel = $this->periodLabel($filters);
 
         if ($request->get('export') == 'pdf') {
-            $pdf = PDF::loadView('admin.reports.profit_pdf', compact('totalProfit', 'month'));
+            $pdf = PDF::loadView('admin.reports.profit_pdf', compact('totalProfit', 'periodLabel'));
             return $pdf->download('profit_report.pdf');
         } elseif ($request->get('export') == 'csv') {
-            $dataCsv = [['Total Profit', $totalProfit]];
+            $dataCsv = [['Total Interest on Fully Repaid Loans', $totalProfit]];
             return $this->exportCsv($dataCsv, ['Description', 'Amount'], 'profit_report.csv');
         }
 
-        return view('admin.reports.profit', compact('totalProfit', 'month', 'labels', 'data'));
+        return view('admin.reports.profit', compact('totalProfit', 'filters', 'labels', 'data'));
     }
 
     public function savingsWithdrawals(Request $request)
     {
-        $month = $request->get('month', 'all');
-        $query = \App\Models\Saving::where('transaction_type', 'withdrawal')
+        $filter = new AdminDateFilter($request);
+        $filters = $filter->values();
+        $query = Saving::with('user')
+            ->where('transaction_type', 'withdrawal')
             ->where('status', 'completed');
-
-        if ($month != 'all') {
-            $query->whereMonth('created_at', $month)->whereYear('created_at', now()->year);
-        }
-
-        $withdrawals = $query->with('user')->get();
-
-        // Chart data: withdrawals per month (only approved)
-        $chartData = \App\Models\Saving::where('transaction_type', 'withdrawal')
-            ->where('status', 'completed')
-            ->whereYear('created_at', now()->year)
-            ->get(['created_at'])
-            ->countBy(fn ($withdrawal) => $withdrawal->created_at->month)
-            ->toArray();
-
-        $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        $data = [];
-        for ($i = 1; $i <= 12; $i++) {
-            $data[] = $chartData[$i] ?? 0;
-        }
+        $filter->apply($query, 'savings.confirmed_at', 'savings.created_at');
+        $withdrawals = $query->orderByRaw('COALESCE(savings.confirmed_at, savings.created_at) DESC')->get();
+        [$labels, $data] = $this->timeline(
+            $withdrawals,
+            fn ($withdrawal) => $withdrawal->confirmed_at ?? $withdrawal->created_at,
+            fn ($withdrawal) => abs((float) $withdrawal->amount)
+        );
+        $withdrawals->each(fn ($withdrawal) => $withdrawal->amount = abs((float) $withdrawal->amount));
+        $withdrawals->each(fn ($withdrawal) => $withdrawal->confirmed_at = $withdrawal->confirmed_at ?? $withdrawal->created_at);
+        $periodLabel = $this->periodLabel($filters);
 
         if ($request->get('export') == 'pdf') {
-            $pdf = PDF::loadView('admin.reports.savings_withdrawals_pdf', compact('withdrawals', 'month'));
+            $pdf = PDF::loadView('admin.reports.savings_withdrawals_pdf', compact('withdrawals', 'periodLabel'));
             return $pdf->download('savings_withdrawals_report.pdf');
         } elseif ($request->get('export') == 'csv') {
-            return $this->exportCsv($withdrawals, ['id', 'user_id', 'amount', 'status', 'created_at'], 'savings_withdrawals_report.csv');
+            return $this->exportCsv($withdrawals, ['id', 'user_id', 'amount', 'status', 'confirmed_at'], 'savings_withdrawals_report.csv');
         }
 
-        return view('admin.reports.savings-withdrawals', compact('withdrawals', 'month', 'labels', 'data'));
+        return view('admin.reports.savings-withdrawals', compact('withdrawals', 'filters', 'labels', 'data'));
+    }
+
+    private function timeline(iterable $records, callable $date, callable $amount): array
+    {
+        $buckets = [];
+
+        foreach ($records as $record) {
+            $dateValue = $date($record);
+            if (!$dateValue) {
+                continue;
+            }
+
+            $dateValue = $dateValue instanceof Carbon ? $dateValue : Carbon::parse($dateValue);
+            $key = $dateValue->format('Y-m');
+            $buckets[$key] = ($buckets[$key] ?? 0) + $amount($record);
+        }
+
+        ksort($buckets);
+
+        return [
+            array_map(fn ($key) => Carbon::parse($key . '-01')->format('M Y'), array_keys($buckets)),
+            array_values($buckets),
+        ];
+    }
+
+    private function periodLabel(array $filters): string
+    {
+        $parts = [];
+        if (!empty($filters['date_from']) || !empty($filters['date_to'])) {
+            $parts[] = ($filters['date_from'] ?? 'Beginning') . ' to ' . ($filters['date_to'] ?? 'No end date');
+        }
+        if (!empty($filters['month'])) {
+            $parts[] = Carbon::createFromDate(2000, (int) $filters['month'], 1)->format('F');
+        }
+        if (!empty($filters['year'])) {
+            $parts[] = (string) $filters['year'];
+        }
+
+        return $parts ? implode(' · ', $parts) : 'All history';
     }
 
     private function exportCsv($data, $headers, $filename)

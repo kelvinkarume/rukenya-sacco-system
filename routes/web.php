@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\AdminSavingController;
 use App\Http\Controllers\Admin\AdminLoanController;
 use App\Http\Controllers\Admin\AdminPaymentController;
 use App\Http\Controllers\Admin\AdminReportController;
+use App\Http\Controllers\Admin\AdminAuditLogController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ActivityLogController;
@@ -150,6 +151,9 @@ Route::middleware(['auth'])->group(function () {
         */
         Route::get('/notifications', [\App\Http\Controllers\Admin\AdminNotificationController::class, 'index'])
             ->name('admin.notifications');
+
+        Route::get('/audit-logs', [AdminAuditLogController::class, 'index'])
+            ->name('admin.audit-logs');
 
         Route::patch('/notifications/loans/{id}/approve', [AdminLoanController::class, 'approve'])
             ->name('admin.notifications.approve-loan');

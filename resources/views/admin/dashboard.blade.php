@@ -11,10 +11,9 @@
         <h1 class="text-2xl font-bold text-gray-800">
             Rukenya Financial Overview & System Intelligence
         </h1>
-        <p class="text-gray-500 text-sm">
-            
-        </p>
     </div>
+
+    @include('admin.partials.date-filters')
 
     <!-- ===================== -->
     <!-- TOP CARDS -->
@@ -22,12 +21,12 @@
     <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
 
         <div class="bg-white p-4 rounded shadow text-center">
-            <p class="text-gray-500 text-sm">Members</p>
+            <p class="text-gray-500 text-sm">Total Members (all time)</p>
             <h2 class="text-xl font-bold text-blue-600">{{ $totalMembers }}</h2>
         </div>
 
         <div class="bg-white p-4 rounded shadow text-center">
-            <p class="text-gray-500 text-sm">Savings</p>
+            <p class="text-gray-500 text-sm">Net Savings Flows</p>
             <h2 class="text-xl font-bold text-green-600">
                 KES {{ number_format($totalSavings) }}
             </h2>
@@ -41,7 +40,7 @@
         </div>
 
         <div class="bg-white p-4 rounded shadow text-center">
-            <p class="text-gray-500 text-sm">Outstanding</p>
+            <p class="text-gray-500 text-sm">Current Outstanding (all time)</p>
             <h2 class="text-xl font-bold text-red-500">
                 KES {{ number_format($outstandingLoans) }}
             </h2>
@@ -55,7 +54,7 @@
         </div>
 
         <div class="bg-white p-4 rounded shadow text-center">
-            <p class="text-gray-500 text-sm">Profit</p>
+            <p class="text-gray-500 text-sm">Interest on Fully Repaid Loans</p>
             <h2 class="text-xl font-bold text-yellow-600">
                 KES {{ number_format($profit) }}
             </h2>
@@ -69,8 +68,8 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         <div class="bg-white p-6 rounded shadow text-center">
-            <h3 class="font-bold text-gray-700 mb-2">Recent Members (7 Days)</h3>
-            <p class="text-3xl font-bold text-blue-600">{{ $recentMembers }}</p>
+            <h3 class="font-bold text-gray-700 mb-2">New Members (selected period)</h3>
+            <p class="text-3xl font-bold text-blue-600">{{ $newMembers }}</p>
         </div>
 
         <div class="bg-white p-6 rounded shadow text-center">
@@ -79,7 +78,7 @@
         </div>
 
         <div class="bg-white p-6 rounded shadow text-center">
-            <h3 class="font-bold text-gray-700 mb-2">Top Savers</h3>
+            <h3 class="font-bold text-gray-700 mb-2">Members Depositing (selected period)</h3>
             <p class="text-3xl font-bold text-green-600">{{ $topSavers }}</p>
         </div>
 
@@ -92,7 +91,7 @@
 
         <!-- PIE CHART -->
         <div class="bg-white p-4 rounded shadow">
-            <h3 class="font-bold text-gray-700 mb-3">Loan Portfolio Distribution</h3>
+            <h3 class="font-bold text-gray-700 mb-3">Current Loan Status (selected application period)</h3>
             <canvas id="loanPieChart" height="250"></canvas>
         </div>
 
@@ -104,7 +103,7 @@
 
         <!-- LINE CHART -->
         <div class="bg-white p-4 rounded shadow">
-            <h3 class="font-bold text-gray-700 mb-3">Monthly Repayments Trend</h3>
+            <h3 class="font-bold text-gray-700 mb-3">Repayment Trend (selected period)</h3>
             <canvas id="repaymentLineChart" height="250"></canvas>
         </div>
 
@@ -118,7 +117,7 @@
         <h2 class="text-lg font-bold mb-2">SACCO Insight Engine</h2>
 
         <p class="text-sm opacity-90">
-            Profit is generated from loan interest (12%). A healthy SACCO should maintain:
+            Interest shown here is recognized only when a loan is fully repaid, capped at its 12% flat-interest contract. A healthy SACCO should maintain:
         </p>
 
         <ul class="mt-3 text-sm list-disc ml-5 space-y-1">
@@ -143,15 +142,16 @@ document.addEventListener("DOMContentLoaded", function () {
     new Chart(document.getElementById('loanPieChart'), {
         type: 'pie',
         data: {
-            labels: ['Active', 'Pending', 'Rejected', 'Completed'],
+            labels: ['Active', 'Pending', 'Approved', 'Rejected', 'Completed'],
             datasets: [{
                 data: [
                     {{ $loanStats[0] }},
                     {{ $loanStats[1] }},
                     {{ $loanStats[2] }},
-                    {{ $loanStats[3] }}
+                    {{ $loanStats[3] }},
+                    {{ $loanStats[4] }}
                 ],
-                backgroundColor: ['#3B82F6', '#FACC15', '#EF4444', '#22C55E']
+                backgroundColor: ['#3B82F6', '#FACC15', '#06B6D4', '#EF4444', '#22C55E']
             }]
         }
     });
@@ -160,7 +160,7 @@ document.addEventListener("DOMContentLoaded", function () {
     new Chart(document.getElementById('financialBarChart'), {
         type: 'bar',
         data: {
-            labels: ['Savings', 'Loans', 'Repayments', 'Profit'],
+            labels: ['Net Savings Flows', 'Loans Disbursed', 'Repayments', 'Interest on Fully Repaid Loans'],
             datasets: [{
                 label: 'KES',
                 data: @json($financialData),

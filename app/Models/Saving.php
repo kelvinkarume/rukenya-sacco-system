@@ -14,10 +14,18 @@ class Saving extends Model
         'status',
         'checkout_request_id', 
         'mpesa_receipt_number',
+        'confirmed_at',
         'transaction_type',
         'description'
 
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'confirmed_at' => 'datetime',
+        ];
+    }
 
     public function user()
     {

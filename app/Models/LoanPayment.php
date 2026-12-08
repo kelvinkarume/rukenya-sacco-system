@@ -18,6 +18,13 @@ class LoanPayment extends Model
         'confirmed_at',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'confirmed_at' => 'datetime',
+        ];
+    }
+
     // ✅ FIX: relationship to Loan
     public function loan()
     {

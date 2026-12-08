@@ -4,6 +4,8 @@
 
 <h2 class="text-2xl font-bold mb-6">Savings Overview</h2>
 
+@include('admin.partials.date-filters')
+
 <div class="bg-white p-6 rounded shadow overflow-x-auto">
 
     <table class="w-full text-sm">
@@ -11,8 +13,8 @@
         <thead>
             <tr class="bg-gray-100 border-b">
                 <th class="p-3 text-left">Member</th>
-                <th class="p-3 text-left">Total Savings</th>
-                <th class="p-3 text-left">Deposits</th>
+                <th class="p-3 text-left">Net Savings</th>
+                <th class="p-3 text-left">Confirmed Deposits</th>
                 <th class="p-3 text-left">Last Deposit</th>
                 <th class="p-3 text-left">Action</th>
             </tr>

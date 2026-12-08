@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Models\Loan;
 use App\Models\Saving;
+use App\Support\AdminDateFilter;
 use Illuminate\Http\Request;
 
 class AdminNotificationController extends AdminController
@@ -13,20 +14,22 @@ class AdminNotificationController extends AdminController
         $this->shareNotifications();
     }
 
-    public function index()
+    public function index(Request $request)
     {
+        $filter = new AdminDateFilter($request);
+        $filter->values();
+
         // Get pending loans
-        $pendingLoans = Loan::with('user')
-            ->where('status', 'pending')
-            ->latest()
-            ->get();
+        $loanQuery = Loan::with('user')->where('status', 'pending');
+        $filter->apply($loanQuery, 'created_at');
+        $pendingLoans = $loanQuery->latest()->get();
 
         // Get pending withdrawals
-        $pendingWithdrawals = Saving::with('user')
+        $withdrawalQuery = Saving::with('user')
             ->where('transaction_type', 'withdrawal')
-            ->where('status', 'pending')
-            ->latest()
-            ->get();
+            ->where('status', 'pending');
+        $filter->apply($withdrawalQuery, 'created_at');
+        $pendingWithdrawals = $withdrawalQuery->latest()->get();
 
         // Combine into one collection with type indicator
         $notifications = collect();

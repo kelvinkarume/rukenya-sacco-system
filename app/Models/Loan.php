@@ -17,10 +17,21 @@ class Loan extends Model
         'status',
         'due_date',
         'disbursed_at',
+        'completed_at',
         'disbursement_status',
         'disbursement_request_id',
         'disbursement_receipt_number',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'approved_at' => 'datetime',
+            'disbursed_at' => 'datetime',
+            'completed_at' => 'datetime',
+            'due_date' => 'datetime',
+        ];
+    }
 
     public function user()
     {

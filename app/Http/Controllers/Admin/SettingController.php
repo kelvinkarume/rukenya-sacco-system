@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Services\AdminAuditLogger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SettingController extends AdminController
 {
-    public function __construct()
+    public function __construct(private AdminAuditLogger $auditLogger)
     {
         $this->shareNotifications();
     }
@@ -25,24 +27,53 @@ class SettingController extends AdminController
 
     public function store(Request $request)
     {
-        $data = $request->only(['sacco_information', 'interest_rate', 'loan_rules']);
+        $allowedSettings = ['sacco_information', 'interest_rate', 'loan_rules'];
+        if (!$request->hasAny($allowedSettings)) {
+            $this->auditLogger->record(
+                $request,
+                'settings.update',
+                'blocked',
+                'Settings update was blocked because no supported setting was provided.'
+            );
+
+            return back()->withErrors(['settings' => 'Choose at least one setting to update.']);
+        }
+
+        $data = $request->only($allowedSettings);
 
         $rules = [];
-        if (isset($data['sacco_information'])) {
-            $rules['sacco_information'] = 'required|string';
+        if (array_key_exists('sacco_information', $data)) {
+            $rules['sacco_information'] = ['required', 'string'];
         }
-        if (isset($data['interest_rate'])) {
-            $rules['interest_rate'] = 'required|string';
+        if (array_key_exists('interest_rate', $data)) {
+            $rules['interest_rate'] = ['required', 'string'];
         }
-        if (isset($data['loan_rules'])) {
-            $rules['loan_rules'] = 'required|string';
+        if (array_key_exists('loan_rules', $data)) {
+            $rules['loan_rules'] = ['required', 'string'];
         }
 
         $validated = $request->validate($rules);
 
-        foreach ($validated as $key => $value) {
-            Setting::setValue($key, $value);
-        }
+        DB::transaction(function () use ($request, $validated) {
+            $changedFields = [];
+
+            foreach ($validated as $key => $value) {
+                if (Setting::getValue($key) !== $value) {
+                    $changedFields[] = $key;
+                }
+
+                Setting::setValue($key, $value);
+            }
+
+            $this->auditLogger->record(
+                $request,
+                'settings.updated',
+                $changedFields ? 'success' : 'no_change',
+                $changedFields ? 'Updated SACCO settings.' : 'Submitted settings without changing their values.',
+                null,
+                ['fields' => $changedFields]
+            );
+        });
 
         return back()->with('success', 'SACCO settings updated successfully.');
     }

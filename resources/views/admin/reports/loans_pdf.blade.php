@@ -10,7 +10,7 @@
     </style>
 </head>
 <body>
-    <h1>Loans Report - {{ ucfirst($month == 'all' ? 'All Months' : date('F', mktime(0, 0, 0, $month, 1))) }}</h1>
+    <h1>Disbursed Loans Report - {{ $periodLabel }}</h1>
     <table>
         <thead>
             <tr>
@@ -18,7 +18,7 @@
                 <th>Member Name</th>
                 <th>Amount</th>
                 <th>Status</th>
-                <th>Created At</th>
+                <th>Disbursed At</th>
             </tr>
         </thead>
         <tbody>
@@ -28,7 +28,7 @@
                 <td>{{ $loan->user->name ?? 'N/A' }}</td>
                 <td>KES {{ number_format($loan->amount) }}</td>
                 <td>{{ $loan->status }}</td>
-                <td>{{ $loan->created_at->format('Y-m-d') }}</td>
+                <td>{{ $loan->disbursed_at->format('Y-m-d') }}</td>
             </tr>
             @endforeach
         </tbody>

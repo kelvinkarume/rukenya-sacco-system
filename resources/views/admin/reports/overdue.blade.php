@@ -14,33 +14,11 @@
         </p>
     </div>
 
-    <!-- FILTERS AND EXPORT -->
-    <div class="bg-white p-4 rounded shadow">
-        <form method="GET" class="flex flex-wrap gap-4 items-center">
-            <div>
-                <label class="block text-sm font-medium text-gray-700">Month</label>
-                <select name="month" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
-                    <option value="all" {{ $month == 'all' ? 'selected' : '' }}>All Months</option>
-                    <option value="1" {{ $month == '1' ? 'selected' : '' }}>January</option>
-                    <option value="2" {{ $month == '2' ? 'selected' : '' }}>February</option>
-                    <option value="3" {{ $month == '3' ? 'selected' : '' }}>March</option>
-                    <option value="4" {{ $month == '4' ? 'selected' : '' }}>April</option>
-                    <option value="5" {{ $month == '5' ? 'selected' : '' }}>May</option>
-                    <option value="6" {{ $month == '6' ? 'selected' : '' }}>June</option>
-                    <option value="7" {{ $month == '7' ? 'selected' : '' }}>July</option>
-                    <option value="8" {{ $month == '8' ? 'selected' : '' }}>August</option>
-                    <option value="9" {{ $month == '9' ? 'selected' : '' }}>September</option>
-                    <option value="10" {{ $month == '10' ? 'selected' : '' }}>October</option>
-                    <option value="11" {{ $month == '11' ? 'selected' : '' }}>November</option>
-                    <option value="12" {{ $month == '12' ? 'selected' : '' }}>December</option>
-                </select>
-            </div>
-            <div class="flex gap-2">
-                <button type="submit" class="bg-blue-500 text-white px-4 py-2 rounded">Filter</button>
-                <a href="{{ request()->fullUrlWithQuery(['export' => 'pdf']) }}" class="bg-red-500 text-white px-4 py-2 rounded">Export PDF</a>
-                <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="bg-green-500 text-white px-4 py-2 rounded">Export CSV</a>
-            </div>
-        </form>
+    @include('admin.partials.date-filters')
+
+    <div class="flex flex-wrap gap-2">
+        <a href="{{ request()->fullUrlWithQuery(['export' => 'pdf']) }}" class="rounded bg-red-500 px-4 py-2 text-white">Export PDF</a>
+        <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="rounded bg-green-500 px-4 py-2 text-white">Export CSV</a>
     </div>
 
     <!-- TABLE -->
