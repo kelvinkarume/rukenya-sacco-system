@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Savings Products - Rukenya SACCO</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -20,14 +21,14 @@
 
 <!-- HEADER -->
 <div class="bg-sky-500 text-white text-center py-12">
-    <h2 class="text-4xl font-bold">Savings Products</h2>
-    <p class="mt-2 text-lg">
+    <h2 class="text-3xl sm:text-4xl font-bold">Savings Products</h2>
+    <p class="mt-2 px-4 text-base sm:text-lg">
         Build wealth step by step with secure and rewarding savings solutions
     </p>
 </div>
 
 <!-- INTRO -->
-<div class="p-10 text-center max-w-3xl mx-auto">
+<div class="px-4 py-8 text-center max-w-3xl mx-auto sm:px-8 sm:py-10">
     <h3 class="text-2xl font-bold text-gray-800 mb-3">
         Start Small. Grow Big. Secure Your Financial Future.
     </h3>
@@ -39,7 +40,7 @@
 </div>
 
 <!-- SAVINGS PRODUCTS -->
-<div class="px-10 pb-16 grid md:grid-cols-3 gap-6">
+<div class="px-4 pb-12 grid sm:px-8 md:grid-cols-2 xl:grid-cols-3 gap-6 sm:pb-16">
 
     <!-- REGULAR SAVINGS -->
     <div class="bg-white p-6 rounded-xl shadow hover:shadow-lg transition border-t-4 border-sky-400">

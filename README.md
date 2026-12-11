@@ -24,6 +24,8 @@ php artisan serve
 
 The local seeder creates demo accounts with the password `password`. Never run it in production; demo accounts are intentionally disabled by the seeder in production.
 
+The public SACCO photos have versioned WebP derivatives for delivery. After replacing a source PNG, run `php scripts/optimize-public-images.php` and update its Blade reference to the newly generated versioned filename. Apache caching rules in `public/.htaccess` give versioned images and Vite assets long-lived immutable caching; other static images use a shorter cache lifetime. These rules require Apache `mod_expires` and `mod_headers`; configure equivalent static cache headers at the CDN or web server if hosting on Nginx.
+
 ## Shared-hosting deployment
 
 1. Create a MySQL database and a dedicated database user with only the permissions the application needs. Back up any existing data before deployment.

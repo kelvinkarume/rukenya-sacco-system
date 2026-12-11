@@ -170,7 +170,7 @@
             </table>
         </section>
     @else
-        <div role="status" class="rounded-lg border border-gray-200 bg-white p-8 text-center shadow-sm">
+        <div role="status" class="rounded-lg border border-gray-200 bg-white p-5 text-center shadow-sm sm:p-8">
             <h2 class="text-lg font-semibold text-gray-900">No overdue installments found</h2>
             <p class="mt-2 text-sm text-gray-600">
                 No unpaid installments on active loans match the selected due-date filters.

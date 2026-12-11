@@ -2,18 +2,18 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Rukenya SACCO</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <script src="https://unpkg.com/alpinejs" defer></script>
 </head>
 
 <body class="bg-gray-100">
 
 <!-- ================= NAVBAR ================= -->
-<div class="bg-white shadow fixed w-full z-50">
+<div x-data="{ mobileOpen: false }" class="bg-white shadow fixed w-full z-50">
 
-    <div class="flex justify-between items-center px-6 py-4">
+    <div class="flex justify-between items-center px-4 sm:px-6 py-4">
 
         <a href="{{ route('home') }}" class="text-xl font-bold text-sky-500">
             RUKENYA SACCO
@@ -83,12 +83,31 @@
 
         </div>
 
-        <div class="flex gap-3">
+        <div class="hidden gap-3 md:flex">
             <a href="{{ route('login') }}" class="px-4 py-2 border rounded hover:bg-gray-100">Login</a>
             <a href="{{ route('register') }}" class="px-4 py-2 bg-sky-500 text-white rounded hover:bg-sky-600">Sign Up</a>
         </div>
 
+        <button type="button" @click="mobileOpen = !mobileOpen" :aria-expanded="mobileOpen.toString()"
+                aria-controls="home-mobile-navigation" :aria-label="mobileOpen ? 'Close navigation' : 'Open navigation'"
+                class="ml-2 inline-flex h-10 w-10 items-center justify-center rounded border border-gray-300 text-gray-700 md:hidden">
+            <svg x-show="!mobileOpen" aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+            <svg x-show="mobileOpen" aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+
     </div>
+    <nav id="home-mobile-navigation" x-show="mobileOpen" x-cloak class="border-t border-gray-200 bg-white px-4 py-3 md:hidden" aria-label="Mobile navigation">
+        <div class="grid gap-1">
+            <a @click="mobileOpen = false" href="{{ route('home') }}" class="rounded px-3 py-2 hover:bg-gray-100">Home</a>
+            <a @click="mobileOpen = false" href="{{ route('products.savings') }}" class="rounded px-3 py-2 hover:bg-gray-100">Savings Products</a>
+            <a @click="mobileOpen = false" href="{{ route('products.loans') }}" class="rounded px-3 py-2 hover:bg-gray-100">Loan Products</a>
+            <a @click="mobileOpen = false" href="{{ route('about.who-we-are') }}" class="rounded px-3 py-2 hover:bg-gray-100">About Us</a>
+            <div class="grid grid-cols-2 gap-2 pt-2">
+                <a href="{{ route('login') }}" class="rounded border border-gray-300 px-3 py-2 text-center">Login</a>
+                <a href="{{ route('register') }}" class="rounded bg-sky-500 px-3 py-2 text-center text-white">Sign Up</a>
+            </div>
+        </div>
+    </nav>
 </div>
 
 <!-- ================= HERO ================= -->
@@ -97,8 +116,8 @@
     <div class="max-w-6xl mx-auto px-6 py-20 grid md:grid-cols-2 gap-10 items-center">
 
         <div>
-            <h1 class="text-4xl md:text-5xl font-bold mb-4 leading-tight">
-                Grow Your Money with <br> Rukenya SACCO
+            <h1 class="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 leading-tight">
+                Grow Your Money with Rukenya SACCO
             </h1>
 
             <p class="text-lg mb-6 text-blue-100">
@@ -106,7 +125,7 @@
                 Join a SACCO that puts members first and empowers your future.
             </p>
 
-            <div class="flex gap-4">
+            <div class="flex flex-wrap gap-3 sm:gap-4">
                 <a href="{{ route('register') }}"
                    class="bg-white text-blue-600 px-6 py-3 rounded font-semibold hover:bg-gray-100">
                     Get Started
@@ -121,7 +140,7 @@
 
         <!-- IMAGE -->
         <div>
-            <img src="/images/sacco.png" class="rounded-xl shadow-lg">
+            <img src="{{ asset('images/sacco-41ddd2a2c733.webp') }}" alt="Rukenya SACCO members" width="1536" height="1024" fetchpriority="high" decoding="async" class="h-auto w-full rounded-xl shadow-lg">
         </div>
 
     </div>
@@ -131,7 +150,7 @@
 <!-- ================= STATS ================= -->
 <div class="bg-white py-10 shadow">
 
-    <div class="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 text-center">
+    <div class="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-y-6 px-4 text-center">
 
         <div>
             <h2 class="text-2xl font-bold text-sky-500">1,200+</h2>

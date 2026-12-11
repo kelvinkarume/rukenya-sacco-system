@@ -1,7 +1,7 @@
 <x-guest-layout>
 
 <div class="fixed inset-0 bg-cover bg-center"
-     style="background-image: url('{{ asset('images/sacco.png') }}');">
+     style="background-image: url('{{ asset('images/sacco-41ddd2a2c733.webp') }}');">
 </div>
 
 <!-- OPTIONAL DARK OVERLAY (remove if not needed) -->
@@ -10,7 +10,7 @@
 <!-- LOGIN CONTENT -->
 <div class="relative min-h-screen flex items-center justify-center">
 
-    <div class="w-full max-w-md p-8 bg-white/90 backdrop-blur rounded-2xl shadow-xl z-10">
+    <div class="w-full max-w-md rounded-2xl bg-white/90 p-5 shadow-xl backdrop-blur sm:p-8 z-10">
 
         <h2 class="text-2xl font-bold text-center mb-6 text-gray-800">
             Welcome Back

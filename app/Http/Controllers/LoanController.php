@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Loan;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use App\Models\LoanPayment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -38,42 +39,37 @@ class LoanController extends Controller
      * LOAN HISTORY (FINTECH SAFE VERSION)
      */
     public function loanHistory(Request $request)
-{
-    $query = Loan::where('user_id', auth()->id())
-        ->with('payments');
-
-    /**
-     * DATE RANGE FILTER (FIXED)
-     */
-    if ($request->filled('from') && $request->filled('to')) {
-        $query->whereBetween('created_at', [
-            $request->from . ' 00:00:00',
-            $request->to . ' 23:59:59'
+    {
+        $filters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'month' => ['nullable', 'integer', 'between:1,12'],
+            'year' => ['nullable', 'integer', 'between:1900,' . (now()->year + 1)],
         ]);
-    }
 
-    /**
-     * MONTH FILTER (SAFE)
-     */
-    if ($request->filled('month')) {
-        $query->whereMonth('created_at', $request->month);
-    }
+        if (! empty($filters['from']) && ! empty($filters['to']) && $filters['to'] < $filters['from']) {
+            throw ValidationException::withMessages([
+                'to' => 'The end date must be on or after the start date.',
+            ]);
+        }
 
-    /**
-     * YEAR FILTER (SAFE)
-     */
-    if ($request->filled('year')) {
-        $query->whereYear('created_at', $request->year);
-    }
+        $query = Loan::where('user_id', $request->user()->id);
 
-    $loans = $query->latest()->get();
+        if (! empty($filters['from'])) {
+            $query->whereDate('created_at', '>=', $filters['from']);
+        }
+        if (! empty($filters['to'])) {
+            $query->whereDate('created_at', '<=', $filters['to']);
+        }
+        if (! empty($filters['month'])) {
+            $query->whereMonth('created_at', $filters['month']);
+        }
+        if (! empty($filters['year'])) {
+            $query->whereYear('created_at', $filters['year']);
+        }
 
-    /**
-     * STATS (UNCHANGED BUT SAFE)
-     */
-    $allLoans = Loan::where('user_id', auth()->id())
-    ->with('payments')
-    ->get();
+        $loans = (clone $query)->with('payments')->latest()->get();
+        $allLoans = (clone $query)->with('payments')->get();
 
     $stats = [
         'approved' => $allLoans->where('status', 'approved')->count(),
@@ -86,8 +82,8 @@ class LoanController extends Controller
         })->count(),
     ];
 
-    return view('history', compact('loans', 'stats'));
-}
+        return view('history', compact('loans', 'stats', 'filters'));
+    }
 
     /**
      * STORE LOAN

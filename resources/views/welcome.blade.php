@@ -2,18 +2,18 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>RUKENYA SACCO</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <script src="https://unpkg.com/alpinejs" defer></script>
 </head>
 
 <body class="bg-gray-100">
 
 <!-- ================= NAVBAR ================= -->
-<div class="bg-white shadow fixed w-full z-50">
+<div x-data="{ mobileOpen: false }" class="bg-white shadow fixed w-full z-50">
 
-    <div class="flex justify-between items-center px-6 py-4">
+    <div class="flex justify-between items-center px-4 sm:px-6 py-4">
 
         <h1 class="text-xl font-bold text-sky-500">
             RUKENYA SACCO
@@ -27,12 +27,9 @@
 
             <!-- PRODUCTS -->
             <div x-data="{ open: false }" class="relative">
-                <button @click="open = !open" class="hover:text-sky-500">
+                <button type="button" @click="open = !open" class="hover:text-sky-500">
                     Products 
                 </button>
-
-               
-    </button>
 
     <div x-show="open"
          x-transition
@@ -56,7 +53,7 @@
 
            <!-- ABOUT -->
 <div x-data="{ open: false }" class="relative">
-    <button @click="open = !open" class="hover:text-sky-500">
+    <button type="button" @click="open = !open" class="hover:text-sky-500">
         About Us
     </button>
 
@@ -93,7 +90,7 @@
 
         </div>
 
-        <div class="flex gap-3">
+        <div class="hidden gap-3 md:flex">
 
             <a href="{{ route('login') }}"
                class="px-4 py-2 border rounded hover:bg-gray-100">
@@ -107,16 +104,35 @@
 
         </div>
 
+        <button type="button" @click="mobileOpen = !mobileOpen" :aria-expanded="mobileOpen.toString()"
+                aria-controls="welcome-mobile-navigation" :aria-label="mobileOpen ? 'Close navigation' : 'Open navigation'"
+                class="ml-2 inline-flex h-10 w-10 items-center justify-center rounded border border-gray-300 text-gray-700 md:hidden">
+            <svg x-show="!mobileOpen" aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+            <svg x-show="mobileOpen" aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+
     </div>
+    <nav id="welcome-mobile-navigation" x-show="mobileOpen" x-cloak class="border-t border-gray-200 bg-white px-4 py-3 md:hidden" aria-label="Mobile navigation">
+        <div class="grid gap-1">
+            <a @click="mobileOpen = false" href="{{ route('home') }}" class="rounded px-3 py-2 hover:bg-gray-100">Home</a>
+            <a @click="mobileOpen = false" href="{{ route('products.savings') }}" class="rounded px-3 py-2 hover:bg-gray-100">Savings Products</a>
+            <a @click="mobileOpen = false" href="{{ route('products.loans') }}" class="rounded px-3 py-2 hover:bg-gray-100">Loan Products</a>
+            <a @click="mobileOpen = false" href="{{ route('about.who-we-are') }}" class="rounded px-3 py-2 hover:bg-gray-100">About Us</a>
+            <div class="grid grid-cols-2 gap-2 pt-2">
+                <a href="{{ route('login') }}" class="rounded border border-gray-300 px-3 py-2 text-center">Login</a>
+                <a href="{{ route('register') }}" class="rounded bg-sky-500 px-3 py-2 text-center text-white">Sign Up</a>
+            </div>
+        </div>
+    </nav>
 </div>
 
 <!-- ================= HERO SLIDER ================= -->
 <div x-data="{
     images: [
-        '/images/board.png',
-        '/images/sacco.png',
-        '/images/money.png',
-        '/images/coins.png'
+        '{{ asset('images/board-2858ed967097.webp') }}',
+        '{{ asset('images/sacco-41ddd2a2c733.webp') }}',
+        '{{ asset('images/money-bb8e72eb1904.webp') }}',
+        '{{ asset('images/coins-13ae17d03ab8.webp') }}'
     ],
     current: 0
 }"
@@ -129,8 +145,13 @@ class="pt-20">
 
             <div
                 x-show="current === index"
-                class="absolute inset-0 bg-cover bg-center"
-                :style="'background-image: url(' + image + ')'">
+                x-cloak
+                class="absolute inset-0">
+
+                <img :src="current === index ? image : null" alt="Rukenya SACCO community"
+                     :loading="index === 0 ? 'eager' : 'lazy'"
+                     :fetchpriority="index === 0 ? 'high' : 'auto'" decoding="async"
+                     class="absolute inset-0 h-full w-full object-cover object-center">
 
                 <!-- LIGHT OVERLAY -->
                 <div class="absolute inset-0 bg-black bg-opacity-30"></div>
@@ -138,7 +159,7 @@ class="pt-20">
                 <!-- TEXT -->
                 <div class="relative z-10 flex flex-col justify-center items-center h-full text-white text-center px-4">
 
-                    <h2 class="text-4xl md:text-5xl font-bold mb-4">
+                    <h2 class="text-3xl sm:text-4xl md:text-5xl font-bold mb-4">
                         Join Rukenya SACCO and grow your financial future
                     </h2>
 

@@ -33,7 +33,6 @@
 
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
     const ctx = document.getElementById('profitChart').getContext('2d');
     const profitChart = new Chart(ctx, {

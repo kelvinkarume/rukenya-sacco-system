@@ -10,7 +10,7 @@
             <p class="text-gray-600">Add funds to your savings account</p>
         </div>
 
-        <div class="bg-white rounded-2xl shadow-lg p-8">
+        <div class="bg-white rounded-2xl shadow-lg p-5 sm:p-8">
             <form method="POST" action="{{ route('savings.store') }}" class="space-y-6">
                 @csrf
 
@@ -58,7 +58,7 @@
                     </p>
                 </div>
 
-                <div class="flex gap-4">
+                <div class="flex flex-col gap-3 sm:flex-row sm:gap-4">
                     <a href="{{ route('member.savings') }}"
                        class="flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition text-center">
                         Cancel

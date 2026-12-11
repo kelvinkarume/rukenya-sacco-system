@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Loan Products - Rukenya SACCO</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -20,14 +21,14 @@
 
 <!-- HEADER -->
 <div class="bg-sky-500 text-white text-center py-12">
-    <h2 class="text-4xl font-bold">Loan Products</h2>
-    <p class="mt-2 text-lg">
+    <h2 class="text-3xl sm:text-4xl font-bold">Loan Products</h2>
+    <p class="mt-2 px-4 text-base sm:text-lg">
         Empowering members with smart, fast and affordable financial solutions
     </p>
 </div>
 
 <!-- INTRO -->
-<div class="p-10 text-center max-w-3xl mx-auto">
+<div class="px-4 py-8 text-center max-w-3xl mx-auto sm:px-8 sm:py-10">
     <h3 class="text-2xl font-bold text-gray-800 mb-3">
         Choose the Right Loan for Your Financial Journey
     </h3>
@@ -40,7 +41,7 @@
 </div>
 
 <!-- LOAN CARDS -->
-<div class="px-10 pb-16 grid md:grid-cols-3 gap-6">
+<div class="px-4 pb-12 grid sm:px-8 md:grid-cols-2 xl:grid-cols-3 gap-6 sm:pb-16">
 
     <!-- PERSONAL LOAN -->
     <div class="bg-white p-6 rounded-xl shadow hover:shadow-lg transition border-t-4 border-sky-400">

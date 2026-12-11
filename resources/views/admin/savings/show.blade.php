@@ -43,7 +43,8 @@
     </div>
 
     <!-- TABLE -->
-    <table class="w-full text-sm border">
+    <div class="overflow-x-auto">
+    <table class="w-full min-w-[560px] text-sm border">
 
         <thead>
             <tr class="bg-gray-100 border-b">
@@ -83,6 +84,7 @@
         </tbody>
 
     </table>
+    </div>
 
 </div>
 

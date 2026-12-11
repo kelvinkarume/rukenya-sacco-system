@@ -14,13 +14,13 @@
     <div class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow">
         <form method="GET" class="grid grid-cols-1 md:grid-cols-5 gap-4">
 
-            <input type="date" name="from" value="{{ request('from') }}"
+            <input aria-label="From date" type="date" name="from" value="{{ request('from') }}" onchange="this.form.requestSubmit()"
                    class="border rounded-lg p-2 dark:bg-gray-900 dark:text-white">
 
-            <input type="date" name="to" value="{{ request('to') }}"
+            <input aria-label="To date" type="date" name="to" value="{{ request('to') }}" onchange="this.form.requestSubmit()"
                    class="border rounded-lg p-2 dark:bg-gray-900 dark:text-white">
 
-            <select name="month" class="border rounded-lg p-2 dark:bg-gray-900 dark:text-white">
+            <select aria-label="Month" name="month" onchange="this.form.requestSubmit()" class="border rounded-lg p-2 dark:bg-gray-900 dark:text-white">
                 <option value="">Month</option>
                 @for($m = 1; $m <= 12; $m++)
                     <option value="{{ $m }}" {{ request('month') == $m ? 'selected' : '' }}>
@@ -29,23 +29,25 @@
                 @endfor
             </select>
 
-            <select name="year" class="border rounded-lg p-2 dark:bg-gray-900 dark:text-white">
+            <select aria-label="Year" name="year" onchange="this.form.requestSubmit()" class="border rounded-lg p-2 dark:bg-gray-900 dark:text-white">
                 <option value="">Year</option>
-                @for($y = 2020; $y <= date('Y'); $y++)
+                @for($y = 2020; $y <= now()->year; $y++)
                     <option value="{{ $y }}" {{ request('year') == $y ? 'selected' : '' }}>
                         {{ $y }}
                     </option>
                 @endfor
             </select>
 
-            <button class="bg-blue-600 text-white rounded-lg px-4 py-2">
-                Filter
-            </button>
+            @if(request()->hasAny(['from', 'to', 'month', 'year']))
+                <a href="{{ url()->current() }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50">Clear</a>
+            @else
+                <p class="self-center text-sm text-gray-500">Filters update automatically</p>
+            @endif
         </form>
     </div>
 
     <!-- Table -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow overflow-x-auto">
+    <div x-data="{ showAll: false }" class="bg-white dark:bg-gray-800 rounded-xl shadow overflow-x-auto">
         <table class="w-full text-sm text-left">
             <thead class="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200">
                 <tr>
@@ -60,7 +62,7 @@
             </thead>
 
             <tbody class="text-gray-700 dark:text-gray-300">
-                @forelse($loans as $loan)
+                @forelse($loans as $index => $loan)
 
                 @php
                     // FINTECH CALCULATION
@@ -82,7 +84,7 @@
                     }
                 @endphp
 
-                <tr class="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
+                <tr x-show="showAll || {{ $index }} < 6" class="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
 
                     <!-- Loan Type -->
                     <td class="p-3">{{ $loan->loan_type ?? 'N/A' }}</td>
@@ -137,6 +139,13 @@
 
             </tbody>
         </table>
+        @if($loans->count() > 6)
+            <button type="button" @click="showAll = !showAll" :aria-expanded="showAll.toString()"
+                    x-text="showAll ? 'Show fewer' : 'View all ({{ $loans->count() }})'"
+                    class="m-4 rounded border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+                View all ({{ $loans->count() }})
+            </button>
+        @endif
     </div>
 
     <!-- Graph Section -->
@@ -151,7 +160,6 @@
 </div>
 
 <!-- Chart Script -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
     const ctx = document.getElementById('loanChart');
 

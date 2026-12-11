@@ -7,7 +7,6 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-    <script src="https://unpkg.com/alpinejs" defer></script>
 
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
 
@@ -22,23 +21,29 @@
 <div
     x-data="{
         menuOpen: false,
+        isMobile: window.matchMedia('(max-width: 1023px)').matches,
         loanOpen: false, 
         savingsOpen: false,
         reportsOpen: false,
         profileOpen: false
     }"
+    @resize.window="isMobile = window.matchMedia('(max-width: 1023px)').matches"
+    @keydown.escape.window="if (menuOpen) { menuOpen = false; $nextTick(() => $refs.memberMenuButton.focus()) }"
     class="min-h-screen flex"
 >
 
     <div
         x-show="menuOpen"
         x-transition.opacity
-        @click="menuOpen = false"
+        @click="menuOpen = false; $nextTick(() => $refs.memberMenuButton.focus())"
         x-cloak
+        aria-hidden="true"
         class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden">
     </div>
 
     <aside
+        id="member-sidebar"
+        :inert="isMobile && !menuOpen"
         class="fixed lg:fixed top-0 left-0 h-screen overflow-y-auto w-72 bg-gradient-to-b from-amber-700 via-yellow-700 to-orange-800 border-slate-800 shadow-2xl z-50 transform transition-all duration-300"
         :class="menuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
     >
@@ -64,6 +69,9 @@
                 <div class="flex items-center gap-3">
                     <img
                         src="https://ui-avatars.com/api/?name={{ auth()->user()->name }}&background=0f172a&color=fff"
+                        alt="{{ auth()->user()->name }} profile avatar"
+                        loading="lazy"
+                        decoding="async"
                         class="w-14 h-14 rounded-2xl border-2 border-emerald-500"
                     >
                     <div>
@@ -209,19 +217,22 @@
         </div>
     </aside>
 
-    <div class="flex-1 flex flex-col lg:ml-72">
+    <div class="flex min-w-0 flex-1 flex-col lg:ml-72">
 
-        <header class="h-20 bg-purple-600 border-b border-purple-700 flex items-center justify-between px-6 sticky top-0 z-30 shadow-lg">
-            <div class="flex items-center gap-4">
-                <button @click="menuOpen = true" class="lg:hidden text-2xl text-white hover:text-purple-200 transition">
+        <header class="min-h-16 sm:min-h-20 bg-purple-600 border-b border-purple-700 flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-30 shadow-lg">
+                <div class="flex min-w-0 items-center gap-3 sm:gap-4">
+                <button type="button" x-ref="memberMenuButton" @click="menuOpen = !menuOpen"
+                        :aria-expanded="menuOpen.toString()" aria-controls="member-sidebar"
+                        :aria-label="menuOpen ? 'Close member navigation' : 'Open member navigation'"
+                        class="shrink-0 lg:hidden text-2xl text-white hover:text-purple-200 transition">
                     <i class="fas fa-bars"></i>
                 </button>
                 <div>
-                    <h2 class="text-xl font-bold text-white tracking-wide">Rukenya Smart Banking</h2>
+                    <h2 class="truncate text-base sm:text-xl font-bold text-white tracking-wide">Rukenya Smart Banking</h2>
                 </div>
             </div>
 
-            <div class="flex items-center gap-4">
+            <div class="flex shrink-0 items-center gap-2 sm:gap-4">
                 <div class="hidden md:flex items-center bg-white/20 backdrop-blur-md rounded-2xl px-4 h-11 w-72 border border-white/20">
                     <i class="fas fa-search text-white/80 mr-3"></i>
                     <input type="text" placeholder="Search..." class="bg-transparent outline-none w-full text-sm text-white placeholder-white/70">
@@ -240,7 +251,7 @@
             </div>
         </header>
 
-        <main class="p-6">
+        <main class="min-w-0 p-3 sm:p-6">
             @yield('content')
         </main>
     </div>

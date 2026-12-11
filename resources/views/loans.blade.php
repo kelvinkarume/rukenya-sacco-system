@@ -126,7 +126,7 @@
 
                                 <form method="POST"
                                       action="{{ route('member.loans.pay', $loan->id) }}"
-                                      class="flex gap-2">
+                                      class="flex flex-col gap-2 sm:flex-row">
 
                                     @csrf
 
@@ -135,11 +135,11 @@
                                            min="1"
                                            max="{{ (int) $loan->balance }}"
                                            step="1"
-                                           class="border p-2 rounded w-40"
+                                           class="w-full rounded border p-2 sm:w-40"
                                            placeholder="Amount (KES)"
                                            required>
 
-                                    <button class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
+                                    <button class="rounded bg-green-600 px-4 py-2 text-white hover:bg-green-700 sm:whitespace-nowrap">
                                         Pay with M-Pesa
                                     </button>
 
@@ -225,10 +225,10 @@
     <div x-show="openLoan"
          x-transition
          style="display: none;"
-         class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+         class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 px-4 py-6 backdrop-blur-sm">
 
         <!-- MODAL BOX -->
-        <div class="bg-white text-gray-800 w-full max-w-lg rounded-3xl shadow-2xl p-6 relative"
+        <div class="relative my-auto max-h-[calc(100vh-3rem)] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-5 text-gray-800 shadow-2xl sm:p-6"
              @click.away="openLoan = false">
 
             <!-- CLOSE BUTTON -->

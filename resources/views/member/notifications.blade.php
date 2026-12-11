@@ -20,7 +20,7 @@
 
        @foreach($notifications as $notification)
 
-<div class="p-4 mb-3 rounded-xl shadow bg-white flex justify-between items-center">
+<div class="p-4 mb-3 rounded-xl shadow bg-white flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
 
     <div>
         <h3 class="font-bold">{{ $notification->title }}</h3>

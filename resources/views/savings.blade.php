@@ -1,10 +1,10 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="p-6">
+<div class="p-3 sm:p-6">
 
     <!-- Header -->
-    <div class="flex justify-between items-center mb-6">
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
         <div>
             <h2 class="text-2xl font-bold text-gray-800">My Savings</h2>
@@ -12,7 +12,7 @@
         </div>
 
     
-       <div class="flex gap-3">
+       <div class="flex flex-wrap gap-3">
            <a href="{{ route('savings.create') }}"
               class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center gap-2">
                <i class="fas fa-plus"></i> Deposit
@@ -39,7 +39,7 @@
         @forelse($savings as $saving)
 
             @if($saving->transaction_type === 'withdrawal' && $saving->status === 'pending')
-                <div class="p-4 bg-yellow-50 border-l-4 border-yellow-400 rounded flex justify-between items-center">
+                <div class="p-4 bg-yellow-50 border-l-4 border-yellow-400 rounded flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
 
                     <!-- Left side -->
                     <div>
@@ -64,7 +64,7 @@
 
                 </div>
             @else
-                <div class="p-4 bg-white shadow rounded flex justify-between items-center">
+                <div class="p-4 bg-white shadow rounded flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
 
                     <!-- Left side -->
                     <div>

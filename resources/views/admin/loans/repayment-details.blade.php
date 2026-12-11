@@ -8,7 +8,8 @@
 
     @include('admin.partials.date-filters')
 
-    <table class="w-full text-sm">
+    <div class="overflow-x-auto">
+    <table class="w-full min-w-[520px] text-sm">
 
         <thead>
             <tr class="bg-gray-100 border-b">
@@ -49,6 +50,7 @@
         </tbody>
 
     </table>
+    </div>
 
 </div>
 

@@ -20,7 +20,7 @@
     <main class="flex flex-1">
         <div class="grid w-full flex-1 lg:grid-cols-2">
             <section class="relative flex min-h-[360px] items-end bg-cover bg-center px-6 py-8 text-white sm:px-10 sm:py-12 lg:min-h-0 lg:items-center lg:px-12 xl:px-20"
-                style="background-image: url('{{ asset('images/sacco.png') }}');" aria-label="Become a Rukenya SACCO member">
+                style="background-image: url('{{ asset('images/sacco-41ddd2a2c733.webp') }}');" aria-label="Become a Rukenya SACCO member">
                 <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/55 to-slate-900/20 lg:bg-gradient-to-r lg:from-slate-950/80 lg:via-slate-900/50 lg:to-slate-900/20"></div>
                 <div class="relative z-10 max-w-lg">
                     <p class="text-sm font-semibold uppercase tracking-wider text-sky-200">Become a member</p>

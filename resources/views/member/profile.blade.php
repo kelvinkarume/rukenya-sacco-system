@@ -24,6 +24,9 @@
         <div class="flex flex-col items-center">
 
             <img
+                alt="{{ $user->name }} profile photo"
+                loading="lazy"
+                decoding="async"
                 src="{{ $user->profile_image 
                     ? asset('storage/uploads/' . $user->profile_image)
                     : 'https://ui-avatars.com/api/?name=' . urlencode($user->name) }}"

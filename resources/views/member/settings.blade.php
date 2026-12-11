@@ -14,7 +14,7 @@
 
             <div class="flex items-center gap-4 mb-4">
 
-                <img src="{{ auth()->user()->profile_image 
+                <img alt="{{ auth()->user()->name }} profile photo" loading="lazy" decoding="async" src="{{ auth()->user()->profile_image
                     ? asset('storage/uploads/'.auth()->user()->profile_image)
                     : 'https://ui-avatars.com/api/?name='.auth()->user()->name }}"
                     class="w-16 h-16 rounded-full border">

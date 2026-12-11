@@ -6,7 +6,7 @@
     <!-- HERO WELCOME SECTION -->
     <div class="bg-gradient-to-r from-blue-600 to-blue-400 text-white p-6 rounded-lg shadow">
 
-        <h1 class="text-2xl font-bold">
+        <h1 class="text-xl font-bold sm:text-2xl">
             Welcome to Rukenya SACCO 
         </h1>
 
@@ -14,7 +14,7 @@
             Your trusted financial partner for savings, loans, and financial growth.
         </p>
 
-        <div class="mt-4 flex gap-3">
+        <div class="mt-4 flex flex-wrap gap-3">
             <a href="{{ route('member.savings') }}"
                class="bg-white text-blue-600 px-4 py-2 rounded font-semibold hover:bg-gray-100">
                 Start Saving
@@ -144,7 +144,7 @@
             Save consistently, borrow responsibly, and grow financially with Rukenya SACCO.
         </p>
 
-        <div class="mt-4 flex justify-center gap-3">
+        <div class="mt-4 flex flex-wrap justify-center gap-3">
 
             <a href="{{ route('member.savings') }}"
                class="bg-green-500 px-4 py-2 rounded font-semibold hover:bg-green-600">

@@ -14,12 +14,12 @@
         <!-- Current Balance Card -->
         <div class="bg-gradient-to-r from-emerald-500 to-cyan-500 rounded-2xl shadow-lg p-6 mb-6 text-white">
             <p class="text-sm font-medium opacity-90">Available Savings Balance</p>
-            <h3 class="text-4xl font-bold mt-2">KES {{ number_format($totalSavings) }}</h3>
+            <h3 class="text-3xl font-bold mt-2 sm:text-4xl">KES {{ number_format($totalSavings) }}</h3>
             <p class="text-xs opacity-75 mt-2">Total balance available for withdrawal</p>
         </div>
 
         <!-- Withdrawal Form -->
-        <div class="bg-white rounded-2xl shadow-lg p-8">
+        <div class="bg-white rounded-2xl shadow-lg p-5 sm:p-8">
             <form method="POST" action="{{ route('savings.withdraw.store') }}" class="space-y-6">
                 @csrf
 
@@ -67,7 +67,7 @@
                 </div>
 
                 <!-- Action Buttons -->
-                <div class="flex gap-4">
+                <div class="flex flex-col gap-3 sm:flex-row sm:gap-4">
                     <a href="{{ route('member.savings') }}"
                        class="flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition">
                         Cancel

@@ -2,7 +2,7 @@
 
 @section('content')
 <div class="space-y-6">
-    <div class="rounded-3xl overflow-hidden bg-gradient-to-r from-slate-900 via-violet-700 to-sky-500 p-8 text-white shadow-xl">
+    <div class="rounded-3xl overflow-hidden bg-gradient-to-r from-slate-900 via-violet-700 to-sky-500 p-5 text-white shadow-xl sm:p-8">
         <div class="max-w-4xl mx-auto">
             <h1 class="text-3xl font-bold tracking-tight">SACCO Settings</h1>
             <p class="mt-3 max-w-2xl text-slate-200 text-sm leading-6">Configure your SACCO information, loan rules and interest behavior from a modern fintech settings panel.</p>

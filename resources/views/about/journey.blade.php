@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Our Journey - Rukenya SACCO</title>
 
     @vite(['resources/css/app.css'])
@@ -10,11 +11,11 @@
 <body class="bg-gray-100">
 
 <div class="bg-sky-500 text-white text-center py-12">
-    <h1 class="text-4xl font-bold">Our Journey</h1>
+    <h1 class="text-3xl sm:text-4xl font-bold">Our Journey</h1>
     <p class="mt-2">How We Grew Into a Trusted Financial SACCO</p>
 </div>
 
-<div class="p-10 max-w-4xl mx-auto bg-white mt-6 rounded shadow">
+<div class="mx-4 mt-6 rounded bg-white px-5 py-7 shadow sm:mx-auto sm:max-w-4xl sm:p-10">
 
     <h2 class="text-2xl font-bold text-sky-500 mb-4">Growth & Transformation</h2>
 

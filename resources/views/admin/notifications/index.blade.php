@@ -143,7 +143,7 @@
 
     <!-- ALL CLEAR -->
     @if($pendingLoans->count() === 0 && $pendingWithdrawals->count() === 0)
-        <div class="p-8 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded text-center mt-6">
+        <div class="p-5 sm:p-8 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded text-center mt-6">
             <i class="fas fa-check-circle text-5xl text-green-500 mb-4"></i>
             <h3 class="text-xl font-bold text-green-700 mb-2">All Caught Up!</h3>
             <p class="text-gray-600">No pending actions at this time</p>

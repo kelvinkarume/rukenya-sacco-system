@@ -45,11 +45,11 @@
     </div>
 
     <!-- LOAN HISTORY (IMPROVED SACCO STATEMENT STYLE) -->
-    <div class="mt-8 bg-white shadow rounded p-6">
+    <div x-data="{ showAllLoans: false }" class="mt-8 bg-white shadow rounded p-6">
 
         <h3 class="text-lg font-bold mb-6">Loan History Statement</h3>
 
-        @forelse($loans as $loan)
+        @forelse($loans as $loanIndex => $loan)
 
             @php
                 $paid = $loan->payments->sum('amount');
@@ -58,7 +58,7 @@
                          ($balance <= 0 ? 'PAID' : 'ACTIVE');
             @endphp
 
-            <div class="border rounded-lg p-5 mb-6 bg-gray-50">
+            <div x-show="showAllLoans || {{ $loanIndex }} < 6" class="border rounded-lg p-5 mb-6 bg-gray-50">
 
                 <!-- HEADER -->
                 <div class="flex justify-between items-center mb-4">
@@ -112,12 +112,12 @@
                 </div>
 
                 <!-- PAYMENTS SECTION -->
-                <div class="border-t pt-3">
+                <div x-data="{ showAllPayments: false }" class="border-t pt-3">
 
                     <p class="font-semibold text-gray-700 mb-2">Payment History</p>
 
-                    @forelse($loan->payments as $payment)
-                        <div class="flex justify-between text-sm text-gray-600 py-1">
+                    @forelse($loan->payments as $paymentIndex => $payment)
+                        <div x-show="showAllPayments || {{ $paymentIndex }} < 6" class="flex justify-between text-sm text-gray-600 py-1">
                             <span>
                                 {{ $payment->created_at->format('d M Y') }}
                             </span>
@@ -131,6 +131,14 @@
                         </p>
                     @endforelse
 
+                    @if($loan->payments->count() > 6)
+                        <button type="button" @click="showAllPayments = !showAllPayments" :aria-expanded="showAllPayments.toString()"
+                                x-text="showAllPayments ? 'Show fewer payments' : 'View all payments ({{ $loan->payments->count() }})'"
+                                class="mt-2 rounded border border-blue-700 px-3 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+                            View all payments ({{ $loan->payments->count() }})
+                        </button>
+                    @endif
+
                 </div>
 
             </div>
@@ -138,6 +146,14 @@
         @empty
             <p class="text-gray-500">No loan history found.</p>
         @endforelse
+
+        @if($loans->count() > 6)
+            <button type="button" @click="showAllLoans = !showAllLoans" :aria-expanded="showAllLoans.toString()"
+                    x-text="showAllLoans ? 'Show fewer loans' : 'View all loans ({{ $loans->count() }})'"
+                    class="mb-2 rounded border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+                View all loans ({{ $loans->count() }})
+            </button>
+        @endif
 
     </div>
 

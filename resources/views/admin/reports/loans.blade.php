@@ -22,7 +22,7 @@
     </div>
 
     <!-- TABLE -->
-    <div class="bg-white p-4 rounded shadow overflow-x-auto">
+    <div x-data="{ showAll: false }" class="bg-white p-4 rounded shadow overflow-x-auto">
         <table class="w-full table-fixed">
             <thead>
                 <tr class="bg-gray-100">
@@ -34,8 +34,8 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach($loans as $loan)
-                <tr>
+                @foreach($loans as $index => $loan)
+                <tr x-show="showAll || {{ $index }} < 6">
                     <td class="px-4 py-2 text-left">{{ $loan->id }}</td>
                     <td class="px-4 py-2 text-left">{{ $loan->user->name ?? 'N/A' }}</td>
                     <td class="px-4 py-2 text-left">KES {{ number_format($loan->amount) }}</td>
@@ -45,6 +45,13 @@
                 @endforeach
             </tbody>
         </table>
+        @if($loans->count() > 6)
+            <button type="button" @click="showAll = !showAll" :aria-expanded="showAll.toString()"
+                    x-text="showAll ? 'Show fewer' : 'View all ({{ $loans->count() }})'"
+                    class="mt-4 rounded border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+                View all ({{ $loans->count() }})
+            </button>
+        @endif
     </div>
 
     <!-- CHART -->
@@ -54,7 +61,6 @@
 
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
     const ctx = document.getElementById('loansChart').getContext('2d');
     const loansChart = new Chart(ctx, {
