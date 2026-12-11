@@ -21,7 +21,7 @@
     <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
 
         <div class="bg-white p-4 rounded shadow text-center">
-            <p class="text-gray-500 text-sm">Total Members (all time)</p>
+            <p class="text-gray-500 text-sm">Members joined (selected period)</p>
             <h2 class="text-xl font-bold text-blue-600">{{ $totalMembers }}</h2>
         </div>
 
@@ -40,7 +40,7 @@
         </div>
 
         <div class="bg-white p-4 rounded shadow text-center">
-            <p class="text-gray-500 text-sm">Current Outstanding (all time)</p>
+            <p class="text-gray-500 text-sm">Current outstanding on loans issued (selected period)</p>
             <h2 class="text-xl font-bold text-red-500">
                 KES {{ number_format($outstandingLoans) }}
             </h2>

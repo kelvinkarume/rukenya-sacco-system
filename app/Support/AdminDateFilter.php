@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -24,7 +25,7 @@ class AdminDateFilter
         ]);
     }
 
-    public function apply(Builder $query, string $column, ?string $fallbackColumn = null): Builder
+    public function apply(Builder|Relation $query, string $column, ?string $fallbackColumn = null): Builder|Relation
     {
         $filters = $this->values();
         foreach (array_filter([$column, $fallbackColumn]) as $identifier) {

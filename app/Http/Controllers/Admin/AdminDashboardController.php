@@ -23,7 +23,9 @@ class AdminDashboardController extends AdminController
         $filter = new AdminDateFilter($request);
         $filters = $filter->values();
 
-        $totalMembers = User::where('role', 'member')->count();
+        $membersQuery = User::where('role', 'member');
+        $filter->apply($membersQuery, 'created_at');
+        $totalMembers = $membersQuery->count();
 
         $savingsQuery = Saving::where('status', 'completed');
         $filter->apply($savingsQuery, 'savings.confirmed_at', 'savings.created_at');
@@ -34,7 +36,10 @@ class AdminDashboardController extends AdminController
         $filter->apply($loansQuery, 'disbursed_at');
         $totalLoans = $loansQuery->sum('amount');
 
-        $outstandingLoans = Loan::where('status', 'active')->sum('balance');
+        $outstandingLoansQuery = Loan::where('status', 'active')
+            ->whereNotNull('disbursed_at');
+        $filter->apply($outstandingLoansQuery, 'disbursed_at');
+        $outstandingLoans = $outstandingLoansQuery->sum('balance');
 
         $repaymentsQuery = LoanPayment::where('status', 'completed');
         $filter->apply($repaymentsQuery, 'loan_payments.confirmed_at', 'loan_payments.created_at');
