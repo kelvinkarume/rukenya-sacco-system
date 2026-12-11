@@ -95,7 +95,7 @@ class AdminPaymentController extends AdminController
     $filter->values();
     $query = Loan::with('payments')
         ->where('status', 'completed');
-    $filter->apply($query, 'loans.completed_at', "(SELECT MAX(COALESCE(loan_payments.confirmed_at, loan_payments.created_at)) FROM loan_payments WHERE loan_payments.loan_id = loans.id AND loan_payments.status = 'completed')");
+    $filter->apply($query, 'loans.completed_at');
     $loans = $query->get();
     $calculator = app(LoanInterestCalculator::class);
     $profit = $loans->sum(fn ($loan) => $calculator->realizedOnCompletedLoan($loan)) / 100;

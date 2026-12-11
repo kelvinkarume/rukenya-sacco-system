@@ -1,22 +1,39 @@
-<x-guest-layout>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign Up | Rukenya SACCO</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="flex min-h-screen flex-col bg-gray-100 text-gray-900">
+    <header class="shrink-0 bg-white shadow-sm">
+        <nav class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8" aria-label="Main navigation">
+            <a href="{{ route('home') }}" class="text-lg font-bold text-sky-600">RUKENYA SACCO</a>
+            <div class="flex items-center gap-3">
+                <a href="{{ route('home') }}" class="rounded px-3 py-2 text-sm text-gray-700 hover:bg-gray-100">Home</a>
+                <a href="{{ route('login') }}" class="rounded border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">Login</a>
+            </div>
+        </nav>
+    </header>
 
-<!-- FULL SCREEN BACKGROUND -->
-<div class="fixed inset-0 bg-cover bg-center"
-     style="background-image: url('{{ asset('images/sacco.png') }}');">
-</div>
+    <main class="flex flex-1">
+        <div class="grid w-full flex-1 lg:grid-cols-2">
+            <section class="relative flex min-h-[360px] items-end bg-cover bg-center px-6 py-8 text-white sm:px-10 sm:py-12 lg:min-h-0 lg:items-center lg:px-12 xl:px-20"
+                style="background-image: url('{{ asset('images/sacco.png') }}');" aria-label="Become a Rukenya SACCO member">
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/55 to-slate-900/20 lg:bg-gradient-to-r lg:from-slate-950/80 lg:via-slate-900/50 lg:to-slate-900/20"></div>
+                <div class="relative z-10 max-w-lg">
+                    <p class="text-sm font-semibold uppercase tracking-wider text-sky-200">Become a member</p>
+                    <h1 class="mt-3 text-3xl font-bold sm:text-4xl">Build your financial future with Rukenya SACCO</h1>
+                    <p class="mt-4 leading-7 text-sky-50">Create an account to start saving, access affordable loans, and grow with our community.</p>
+                </div>
+            </section>
 
-<!-- OPTIONAL DARK OVERLAY (remove if you want pure image) -->
-<div class="fixed inset-0 bg-black/30"></div>
+            <section class="flex items-center justify-center bg-white px-6 py-8 sm:px-10 lg:px-12 lg:py-12 xl:px-20" aria-labelledby="signup-heading">
+                <div class="w-full max-w-xl">
 
-<!-- CONTENT WRAPPER -->
-<div class="relative min-h-screen flex items-center justify-center">
-
-    <!-- CARD -->
-    <div class="w-full max-w-xl p-8 bg-white/90 backdrop-blur rounded-2xl shadow-xl z-10">
-
-        <h2 class="text-2xl font-bold text-center mb-6 text-gray-800">
-            Create Your SACCO Account
-        </h2>
+        <h2 id="signup-heading" class="text-2xl font-bold text-gray-800">Create your account</h2>
+        <p class="mt-1 text-sm text-gray-600">Enter your details to get started.</p>
 
         <form method="POST" action="{{ route('register') }}">
             @csrf
@@ -106,9 +123,10 @@
 
         </form>
 
-    </div>
-
-</div>
+                </div>
+            </section>
+        </div>
+    </main>
 
 <script>
 function togglePassword(id) {
@@ -117,4 +135,5 @@ function togglePassword(id) {
 }
 </script>
 
-</x-guest-layout>
+</body>
+</html>
