@@ -27,6 +27,12 @@ class AdminDateFilter
     public function apply(Builder $query, string $column, ?string $fallbackColumn = null): Builder
     {
         $filters = $this->values();
+        foreach (array_filter([$column, $fallbackColumn]) as $identifier) {
+            if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?$/', $identifier)) {
+                throw new \InvalidArgumentException('Invalid date filter column.');
+            }
+        }
+
         $dateColumn = $fallbackColumn
             ? DB::raw("COALESCE({$column}, {$fallbackColumn})")
             : $column;

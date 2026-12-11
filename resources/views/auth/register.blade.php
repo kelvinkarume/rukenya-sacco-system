@@ -20,6 +20,12 @@
 
         <form method="POST" action="{{ route('register') }}">
             @csrf
+            <input type="hidden" name="registration_token" value="{{ $registrationToken }}">
+            <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+                <label for="website">Leave this field empty</label>
+                <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+            </div>
+            <x-input-error :messages="$errors->get('registration')" class="mt-2" />
 
             <!-- Full Name -->
             <div>
