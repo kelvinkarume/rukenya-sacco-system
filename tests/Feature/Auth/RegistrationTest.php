@@ -18,7 +18,10 @@ class RegistrationTest extends TestCase
 
     public function test_new_users_can_register(): void
     {
+        $this->get('/register')->assertOk();
+
         $response = $this->post('/register', [
+            'registration_token' => session('registration_token'),
             'full_name' => 'Test User',
             'email' => 'test@example.com',
             'phone_number' => '254712345678',
